@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {cleanWritingProgress} from './dist/handwriting/model.js';
-import {emptyParticles,cleanParticles,shuffled} from './dist/particles/model.js';
+import {emptyParticles,cleanParticles,shuffled,dueParticleUsages} from './dist/particles/model.js';
 import {createParticles} from './dist/particles/ui.js';
-import {emptyGrammar,cleanGrammar} from './dist/grammar/model.js';
+import {emptyGrammar,cleanGrammar,dueGrammarSkills} from './dist/grammar/model.js';
 import {createGrammar} from './dist/grammar/ui.js';
 import {emptyPhrasebook,cleanPhrasebook} from './dist/phrasebook/model.js';
 import {createPhrasebook} from './dist/phrasebook/ui.js';
@@ -11,6 +11,10 @@ import {guidePaths,guideFeatures,learningGuide,homeGuide,hasLearningHistory} fro
 import {grammarLessons} from './dist/grammar/data.js';
 import {particleLessons} from './dist/particles/data.js';
 import {readFileSync} from 'node:fs';
+import {createReading,hasReading} from './dist/reading/ui.js';
+import {shortReadings} from './dist/reading/data.js';
+import {scenes as phrasebookScenes} from './dist/phrasebook/data.js';
+import {findPatterns,patternMatches} from './dist/grammar/search.js';
 import {acceptedScenarioAnswers,scenarioAnswerMarkup,recordScenarioAnswer,cleanCourseProgress,canFinishCourse,finishScenarioPractice} from './dist/scenarios/model.js';
 import {scenarioTeaching,scenarioGrammarLinks,scenarioCourseList,scenarioNotice} from './dist/scenarios/ui.js';
 import {particleText,plainJapanese} from './dist/particles/ui.js';
@@ -29,7 +33,7 @@ function node(s){if(!nodes.has(s))nodes.set(s,{focus(){},scrollIntoView(){},inne
 globalThis.document={querySelector:node};globalThis.window={scrollTo(){}};
 const context={shuffled,particleText,plainJapanese,acceptedScenarioAnswers,scenarioAnswerMarkup,recordScenarioAnswer,cleanCourseProgress,canFinishCourse,finishScenarioPractice,scenarioTeaching,scenarioGrammarLinks,scenarioCourseList,scenarioNotice,emptyGrammar,cleanGrammar,createGrammar,emptyParticles,cleanParticles,createParticles,cleanWritingProgress,loadHandwritingFixture:async()=>({openHandwriting:options=>{writingOptions=options;}}),lessons,allWords,kanaRows,comboRows,console,Date,Math,JSON,Intl,Set,Blob,URL,setTimeout:()=>0,clearTimeout(){},window:{scrollTo(){}},localStorage:{getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v)},document:{body:{dataset:{}},querySelector:node,querySelectorAll:()=>[],addEventListener:(k,f)=>{events[k]??=f;}}};
 vm.createContext(context);
-Object.assign(context,{emptyPhrasebook,cleanPhrasebook,createPhrasebook,guidePaths,learningGuide,homeGuide});
+Object.assign(context,{emptyPhrasebook,cleanPhrasebook,createPhrasebook,guidePaths,learningGuide,homeGuide,hasLearningHistory,dueGrammarSkills,dueParticleUsages,createReading,hasReading});
 const code=readFileSync('dist/app.js','utf8').replace(/^import[^\n]+\n/gm,'').replace("()=>import('./handwriting/handwriting.js')",'loadHandwritingFixture');
 vm.runInContext(code,context);
 const run=code=>vm.runInContext(code,context);
@@ -44,6 +48,30 @@ for(const t of targets){
  assert.ok(t.kind==='nav'?allowedPages.has(t.id):t.kind==='glesson'?grammarLessons.some(l=>l.id===t.id):t.kind==='plesson'&&particleLessons.some(l=>l.id===t.id),t.label);
 }
 const initialData=run('JSON.stringify(state)');
+assert.ok(node('#app').innerHTML.indexOf('直接學第一句')<node('#app').innerHTML.indexOf('第一次來？'));
+assert.ok(node('#app').innerHTML.includes('從五十音開始'));
+assert.equal(findPatterns('テ形')[0].lesson.id,'te-form');
+assert.equal(findPatterns('までに 期限')[0].lesson.id,'made-madeni');
+assert.ok(findPatterns('請求').slice(0,3).some(result=>result.lesson.id==='polite-requests'));
+assert.equal(findPatterns('沒有這堂課xyz').length,0);
+assert.match(patternMatches('までに').html,/data-start="scene-opening-hours"/);
+assert.equal(new Set(shortReadings.map(item=>item.id)).size,3);
+for(const article of shortReadings){
+ assert.equal(article.questions.length,3);
+ assert.ok(article.lines.every(pair=>pair.length===2&&pair.every(Boolean)));
+ for(const q of article.questions){
+  assert.equal(new Set(q.choices.map(choice=>choice[0])).size,3);
+  assert.ok(q.choices[q.correct]);
+  assert.ok(q.choices.every(choice=>choice[1]));
+ }
+ for(const [kind,id] of article.next){
+  assert.ok(kind==='start'?lessons.some(l=>l.id===id):kind==='glesson'?grammarLessons.some(l=>l.id===id):kind==='plesson'?particleLessons.some(l=>l.id===id):kind==='fopen'&&phrasebookScenes.some(s=>s.id===id));
+ }
+ run('nav("reading",false,'+JSON.stringify(article.id)+')');
+ assert.ok(node('#app').innerHTML.includes(article.title));
+ assert.equal(run('JSON.stringify(state)'),initialData);
+}
+run('nav("today")');
 const guideHtml=learningGuide();
 for(const id of ['time-frequency','made-madeni','scene-opening-hours','hearsay-sou-desu','tara-conditions','giving-and-receiving','polite-requests'])assert.ok(guideHtml.includes(`="${id}"`),id);
 for(const lesson of lessons.slice(20))assert.ok(guideHtml.includes(`data-start="${lesson.id}"`),lesson.id);
@@ -74,6 +102,9 @@ run("startLesson('meet');moveStep(4)");
 events.click({target:{closest:()=>({dataset:{action:'complete'}})}});
 assert.equal(run('state.progress.meet.complete'),true);
 assert.equal(run('dueIds().length'),6);
+events.click({target:{closest:()=>({dataset:{action:'start-review-quick'}})}});
+assert.equal(run('page'),'review');
+assert.equal(run('review.queue.length'),5);
 assert.ok(run('home()').includes('一杯咖啡的日文'));
 run("review={queue:['hajime'],count:0};flipped=true;");
 events.click({target:{closest:()=>({dataset:{rate:'good'}})}});
@@ -230,4 +261,5 @@ run('pendingImport=validate({...state,goal:10});');
 events.click({target:{closest:()=>({dataset:{action:'confirm-import'}})}});
 assert.equal(memory.get('hiyori-v1'),external);
 assert.equal(run('state.goal'),5);
+console.log('PASS: direct home actions and five-card review; 60 searchable lessons, Japanese/Chinese queries, three reading pages and cross-links.');
 console.log('PASS: first-visit guide and live links; 24 scenario flows / 129 first-answer submissions; hotel speaking prompt, listening fallback and scoring; writing resume, local backup import, and protection against stale tab writes.');

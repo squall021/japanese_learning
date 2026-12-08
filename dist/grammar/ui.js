@@ -6,6 +6,7 @@ import {verbGuide} from './verb-guide.js';
 import {ruleModes,ruleWords,ruleGuide} from './rules.js';
 import {bridgeModes,bridgeVerbs,bridgeGuide} from './bridge.js';
 import {foundationDecks,foundationGuide} from './foundations.js';
+import {patternSearch,patternMatches} from './search.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const roles={topic:'話題',particle:'助詞',noun:'說明的名詞',ending:'句尾',question:'疑問助詞',object:'動作對象',place:'場所',time:'時間',verb:'動詞（ます前）',adjective:'形容詞',change:'變化的部分',adverb:'方式（副詞）',punctuation:'標點'};
@@ -17,6 +18,15 @@ const action=(label,id,cls='primary',disabled=false)=>`<button class="${cls}" da
 
 export function createGrammar(api){
   let view='overview',lessonId=null,exampleIndex=0,tokenIndex=0,session=null,guideWord='read',guideStep=0,guideIntent=null,guideVariant=null,foundationCard=0;
+  let patternQuery='';
+  function updateSearch(value){
+    patternQuery=value;
+    const {status,html}=patternMatches(value);
+    const results=document.querySelector('#g-pattern-matches');
+    if(results)results.innerHTML=html;
+    const announcement=document.querySelector('#g-pattern-status');
+    if(announcement&&announcement.textContent!==status)announcement.textContent=status;
+  }
   const progress=()=>api.getProgress();
   const lesson=()=>grammarLessons.find(l=>l.id===lessonId);
   const guidePool=mode=>Object.hasOwn(bridgeModes,mode)?bridgeVerbs(mode):Object.hasOwn(ruleModes,mode)?ruleWords:guideVerbs(mode);
@@ -32,6 +42,7 @@ export function createGrammar(api){
       return `<button class="g-course" data-glesson="${l.id}"><div class="g-course-top"><span class="eyebrow">GRAMMAR ${String(i+1).padStart(2,'0')}</span><span class="pill">${r?.complete?'✓ 已完成':'6 題練習'}</span></div><span class="g-course-symbol" lang="ja">${l.symbol}</span><h3>${l.title}</h3><p>${l.goal}</p><span class="g-course-bottom">${r?.complete?`最佳 ${r.best} / 6 題`:l.guide==='groups'?'看圖解 → 認路線 → 練判斷':l.guide||l.foundation?'看圖解 → 看變化 → 練組句':'看情境 → 拆句 → 組句'} <span aria-hidden="true">↗</span></span></button>`;
     }).join('')}</div>`;
     return `${heading('BUILD A SENTENCE, SHARE AN IDEA','把詞語，變成你想說的話。','從介紹身分，到日常行動與感受。一次看懂一個變化。')}
+      ${patternSearch(patternQuery)}
       <section class="g-hero"><div><span class="eyebrow">JAPANESE FOR YOUR EVERYDAY</span><h2>把今天的日常，<br>說成日文。</h2><p>${grammarLessons.length} 堂短課 · ${grammarLessons.reduce((n,l)=>n+l.examples.length,0)} 組可點擊例句 · ${allGrammarQuestions.length} 道練習</p><div class="g-progress"><span>已完成 ${done} / ${grammarLessons.length} 課</span><progress max="${grammarLessons.length}" value="${done}" aria-label="基礎文法課程完成數"></progress></div></div><div class="g-hero-sentences" aria-hidden="true"><span>学生<b>です</b>。</span><span>本を読み<b>ます</b>。</span><span>きのう、読み<b>ました</b>。</span></div></section>
       <div class="section-title"><h2>基礎文法</h2><a class="secondary g-level-link" href="#pre-intermediate-grammar">前往初中級 ↓</a></div>
       ${courses(grammarLessons.filter(l=>l.level!=='pre-intermediate'))}
@@ -108,8 +119,18 @@ export function createGrammar(api){
   return {
     reset(){view='overview';lessonId=null;session=null;exampleIndex=0;tokenIndex=0;guideWord='read';guideStep=0;guideIntent=null;guideVariant=null;},
     renderPage(){return `<div class="grammar">${view==='overview'?overview():view==='study'?study():view==='question'?questionPage():result()}</div>`;},
+    input(target){
+      if(view!=='overview'||target.dataset?.patternSearch===undefined)return false;
+      if(target.value!==patternQuery)updateSearch(target.value);
+      return true;
+    },
     handle(b){
       const d=b.dataset;
+      if(d.gclearPattern!==undefined){
+        const input=document.querySelector('#g-pattern-search');
+        if(input){input.value='';updateSearch('');input.focus();}
+        return true;
+      }
       if(d.glesson){if(!grammarLessons.some(l=>l.id===d.glesson))return true;api.navigate();lessonId=d.glesson;foundationCard=0;exampleIndex=0;tokenIndex=0;guideWord=guidePool(lesson().guide)[0].id;guideStep=0;guideIntent=null;guideVariant=null;session=null;view='study';refresh('#g-title',true);return true;}
       if(d.gfoundation!==undefined){if(view==='study'&&lesson().foundation){const n=Number(d.gfoundation);if(Number.isInteger(n)&&foundationDecks[lessonId].cards[n]){api.stopSpeech();foundationCard=n;refresh(`[data-gfoundation="${n}"]`);}}return true;}
       if(d.gintent){if(view==='study'&&Object.hasOwn(ruleModes,lesson().guide)&&guideStep===2&&Object.hasOwn(ruleModes,d.gintent)){api.stopSpeech();guideIntent=d.gintent;refresh(`[data-gintent="${guideIntent}"]`);}return true;}

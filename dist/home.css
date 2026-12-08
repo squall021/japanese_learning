@@ -1,0 +1,38 @@
+.home-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.home-heading h1 { margin: 0; }
+.home-heading .secondary, .course-reading-link .secondary { min-height: 44px; }
+.course-reading-link { margin-bottom: 18px; }
+.home-hero { min-height: 0; padding: 26px 34px; }
+.home-hero .hero-content { max-width: 72%; }
+.home-hero .pill, .home-hero p, .home-duration { color: var(--muted); }
+.home-hero .pill, .home-hero p { font-size: .875rem; }
+.home-hero h2 { margin: 8px 0; }
+.home-hero p { margin-bottom: 16px; }
+.home-duration { white-space: nowrap; }
+.hero-actions, .home-review-links, .home-daily-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.hero-actions .secondary { min-height: 44px; }
+.home-review-links { margin-top: 8px; color: var(--muted); font-size: .8125rem; }
+.home-review-links button { min-height: 32px; }
+.home-daily { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; margin-top: 14px; padding: 8px 16px; background: var(--sage); border-radius: 10px; }
+.home-daily h2 { font-size: .8125rem; color: var(--muted); margin: 0; }
+.home-daily-line span { font-size: .875rem; }
+.home-daily-line [lang="ja"] { font-family: var(--serif); font-size: 1rem; }
+.home-daily .listen-label { min-height: 44px; flex-shrink: 0; color: var(--green-dark); }
+.stats small, .stats em, .mini-course p { color: var(--muted); }
+.home-explore { display: block; margin-top: 22px; }
+@media (max-width: 650px) {
+  .home-hero { padding: 16px; }
+  .home-hero .hero-content { max-width: 100%; min-width: 0; }
+  .home-hero .hero-art { display: none; }
+  .home-hero h2 { font-size: 1.375rem; line-height: 1.45; }
+  .home-hero p { font-size: .8125rem; max-width: none; margin-bottom: 12px; }
+  .home-daily { padding-inline: 12px; }
+  .home-daily-line { gap: 2px 8px; }
+  .home-daily h2 { flex-basis: 100%; }
+  .home-daily-line [lang="ja"] { font-size: .9375rem; }
+  .home-daily .listen-label { white-space: nowrap; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-block: 14px; }
+  .stats > div, .stats > div:first-child { padding: 0 8px; border: 0; }
+  .stats small, .stats em { font-size: .75rem; white-space: normal; }
+  .stats em { display: inline; margin-left: 3px; }
+}

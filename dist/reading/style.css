@@ -1,0 +1,35 @@
+.readings { max-width: 68rem; margin-inline: auto; }
+.readings > .pill { margin-block: 8px; }
+.reading-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 14px; }
+.reading-card, .reading-notice, .reading-words, .reading-followup, .reading-question {
+  display: block; background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: clamp(14px,3vw,24px);
+}
+.reading-card:hover { border-color: var(--green); }
+.reading-card:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.reading-card h2 { margin: 8px 0; font-size: 1.125rem; }
+.reading-card p, .reading-notice p:last-child, .reading-feedback p:last-child { margin-bottom: 0; }
+.reading-card p, .reading-words dd { color: var(--muted); }
+.reading-notice { background: #eef4f4; border-color: #d9e5e3; }
+.reading-notice .section-title { flex-wrap: wrap; }
+.reading-notice p[lang="ja"], .reading-followup p[lang="ja"] { font-family: var(--serif); font-size: clamp(1rem,2.5vw,1.25rem); line-height: 2; }
+.reading-notice details { padding-top: 6px; border-top: 1px solid #d1e0dd; }
+.readings summary { cursor: pointer; min-height: 36px; line-height: 1.5; padding-block: 7px; font-weight: 600; color: var(--green-dark); }
+.reading-notice ul { padding-inline-start: 1.5em; }
+.reading-words, #reading-quiz, .reading-followup { margin-top: 18px; }
+.reading-words dl { margin: 8px 0 0; }
+.reading-words dl > div { display: grid; grid-template-columns: minmax(7rem,1fr) 2fr; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding: 8px 0; }
+.reading-words dd { margin: 0; }
+.reading-questions, .reading-options { display: grid; gap: 8px; }
+.reading-options button { text-align: start; justify-content: flex-start; white-space: normal; }
+.readings .secondary { min-height: 44px; }
+.reading-options button:disabled { opacity: 1; }
+.reading-options .reading-correct, .reading-feedback.reading-correct { background: #e6f2e7; border-color: #829f83; color: #234832; }
+.reading-options .reading-incorrect, .reading-feedback.reading-incorrect { background: #f8eadf; border-color: #ba9276; color: #683b25; }
+.reading-feedback { margin-top: 10px; padding: 10px 12px; border: 1px solid; border-radius: 8px; }
+.reading-feedback p { margin: 2px 0 0; }
+.reading-summary:not(:empty) { margin: 10px 0; font-weight: 600; }
+.reading-followup .button-row { margin-top: 14px; }
+.readings [hidden] { display: none !important; }
+@media(max-width: 480px) {
+  .reading-words dl > div { grid-template-columns: 1fr; gap: 0; }
+}

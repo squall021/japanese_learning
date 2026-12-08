@@ -8,6 +8,8 @@
 
 | 標籤 | 用途 |
 | --- | --- |
+| checkpoint-20261208-2215-before-learning-discovery | 首頁、句型搜尋及短讀改動前的 v1.23.1，提交 5d1fcd2 |
+| v1.24.0 | 今日學習首頁、文法與助詞搜尋及三篇生活短讀。 [版本紀錄](RELEASE-v1.24.0.md) |
 | `checkpoint-20261124-0727-before-phrasebook-navigation` | 手機會話導覽改動前的 v1.23.0，提交 `a8f21cb` |
 | `v1.23.1` | 手機版會話分類跳轉及返回 |
 | `checkpoint-20261124-0638-before-curriculum-lessons` | 課程擴充前的 v1.22.0，提交 `3506e02` |
