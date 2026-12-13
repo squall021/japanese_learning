@@ -67,6 +67,7 @@ for(const word of allWords){
 }
 
 export const courseVocabulary=[...catalog.values()];
+const entriesBySourceId=new Map(courseVocabulary.flatMap(word=>word.sources.map(source=>[source.id,word])));
 export const availableVocabLevels=['N5','N4','N3','N2','N1'].filter(level=>courseVocabulary.some(word=>word.levels.includes(level)));
 
 const searchIndex=courseVocabulary.map(word=>({
@@ -82,5 +83,5 @@ export function filterVocabulary({query='',level='all',type='all'}={}){
   ).map(({word})=>word);
 }
 
-export const vocabularyEntry=id=>courseVocabulary.find(word=>word.id===id);
-export const isVocabularyInReview=(word,cards)=>word.sources.some(source=>Object.hasOwn(cards,source.id));
+export const vocabularyEntry=id=>entriesBySourceId.get(id);
+export const isVocabularyInReview=(id,cards)=>vocabularyEntry(id)?.sources.some(source=>Object.hasOwn(cards,source.id))??Object.hasOwn(cards,id);

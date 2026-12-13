@@ -283,7 +283,30 @@ events.click({target:{closest:()=>({dataset:{vocabAdd:'neko'}})}});
 assert.equal(memory.get('hiyori-v1'),savedVocabulary);
 assert.equal(run('state.cards["scene-visit-home-w2"].interval'),9);
 assert.equal(run('state.cards.neko'),undefined);
-memory.set('hiyori-v1',JSON.stringify({...JSON.parse(savedVocabulary),goal:5}));
+
+function finishVisitHomeWithCat(){
+  run('state.progress["scene-visit-home"]={step:4,complete:false,best:6,attempts:1};startLesson("scene-visit-home");selectedWords=new Set(["scene-visit-home-w2"]);');
+  events.click({target:{closest:()=>({dataset:{action:'complete'}})}});
+  assert.equal(run('state.progress["scene-visit-home"].complete'),true);
+}
+run('delete state.cards["scene-visit-home-w2"];save();');
+events.click({target:{closest:()=>({dataset:{vocabAdd:'neko'}})}});
+const vocabCat=JSON.parse(memory.get('hiyori-v1')).cards.neko;
+assert.ok(vocabCat);
+finishVisitHomeWithCat();
+assert.equal(run('state.cards["scene-visit-home-w2"]'),undefined);
+assert.deepEqual(JSON.parse(memory.get('hiyori-v1')).cards.neko,vocabCat);
+
+run('delete state.cards.neko;save();');
+finishVisitHomeWithCat();
+const courseCat=JSON.parse(memory.get('hiyori-v1')).cards['scene-visit-home-w2'];
+assert.ok(courseCat);
+run('nav("vocab");');
+events.click({target:{closest:()=>({dataset:{vocabAdd:'neko'}})}});
+assert.equal(run('state.cards.neko'),undefined);
+assert.deepEqual(JSON.parse(memory.get('hiyori-v1')).cards['scene-visit-home-w2'],courseCat);
+
+memory.set('hiyori-v1',JSON.stringify({...JSON.parse(memory.get('hiyori-v1')),goal:5}));
 run('delete state.cards.tea');
 events.click({target:{closest:()=>({dataset:{vocabAdd:'tea'}})}});
 assert.equal(run('state.cards.tea'),undefined);

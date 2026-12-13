@@ -35,7 +35,7 @@ ruby rt {
   letter-spacing: normal;
 }
 .reading { cursor: inherit; }
-body[data-furigana="tap"] .reading[tabindex="0"] { cursor: pointer; }
+body[data-furigana="tap"] .reading:not(:is(button, a, summary) *) { cursor: pointer; }
 body[data-furigana="tap"] :is(.reading:focus, .reading.revealed) rt { visibility: visible; }
 :is(h1, h2, h3, .jp-line, .g-formula, .f-jp, .sc-choice-text) { overflow-wrap: anywhere; }
 

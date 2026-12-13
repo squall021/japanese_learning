@@ -12,7 +12,7 @@ export function createVocabulary(api){
   const filterButton=(key,value,label)=>`<button type="button" data-vocab-filter="${key}:${value}" aria-pressed="${active(key,value)}">${label}</button>`;
 
   function card(word,expanded){
-    const added=isVocabularyInReview(word,api.getCards());
+    const added=isVocabularyInReview(word.id,api.getCards());
     return `<article class="vocab-card">
       <div class="vocab-card-top"><div class="vocab-tags"><span>${word.label}</span>${word.levels.map(level=>`<span>${level} 參考</span>`).join('')}</div>
         ${api.playButton(word.reading,word.jp+'，聽單字發音')}
@@ -128,7 +128,7 @@ export function createVocabulary(api){
       }
       if(d.vocabAdd){
         const word=vocabularyEntry(d.vocabAdd);
-        if(word&&!isVocabularyInReview(word,api.getCards()))api.addReviewWord(word);
+        if(word&&!isVocabularyInReview(word.id,api.getCards()))api.addReviewWord(word);
         return true;
       }
       return false;

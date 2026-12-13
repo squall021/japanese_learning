@@ -8,6 +8,8 @@
 
 | 標籤 | 用途 |
 | --- | --- |
+| checkpoint-20261213-2130-before-vocabulary-regression-fixes | 修正文法搜尋振假名與單字複習去重前的 v1.26.0，提交 b5cd27d |
+| v1.26.1 | 振假名點按與共用複習去重修正。 [版本紀錄](RELEASE-v1.26.1.md) |
 | checkpoint-20261213-2110-before-vocabulary-pages | 發布單字頁與介面調整前的 v1.25.0，提交 35e8a31 |
 | v1.26.0 | 單字頁、N5 參考、加入複習與共用介面。 [版本紀錄](RELEASE-v1.26.0.md) |
 | checkpoint-20261213-before-passive-release | 新增第 50～52 課前的 v1.24.0，提交 d775c9a |
