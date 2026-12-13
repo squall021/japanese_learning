@@ -8,6 +8,8 @@
 
 | 標籤 | 用途 |
 | --- | --- |
+| checkpoint-20261213-2110-before-vocabulary-pages | 發布單字頁與介面調整前的 v1.25.0，提交 35e8a31 |
+| v1.26.0 | 單字頁、N5 參考、加入複習與共用介面。 [版本紀錄](RELEASE-v1.26.0.md) |
 | checkpoint-20261213-before-passive-release | 新增第 50～52 課前的 v1.24.0，提交 d775c9a |
 | v1.25.0 | 受身視角、接法及活動與作品介紹。 [版本紀錄](RELEASE-v1.25.0.md) |
 | checkpoint-20261208-2215-before-learning-discovery | 首頁、句型搜尋及短讀改動前的 v1.23.1，提交 5d1fcd2 |

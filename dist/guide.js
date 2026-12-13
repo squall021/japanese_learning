@@ -65,14 +65,14 @@ export function hasLearningHistory(state){
 
 export function homeGuide(state){
  if(hasLearningHistory(state))return `<section class="lg-returning" aria-label="使用指南"><div><strong>想換個學習方向？</strong><p>依程度找起點，也看看各專區怎麼搭配。</p></div><button class="secondary" data-nav="guide">查看使用指南 ↗</button></section>`;
- return `<section class="lg-welcome" aria-labelledby="lg-welcome-title"><div class="lg-welcome-heading"><div><span class="eyebrow">WELCOME TO HIYORI</span><h2 id="lg-welcome-title">第一次來？從適合你的地方開始。</h2><p>選一個最接近現在的你，看看建議順序與怎麼使用。</p></div><button class="text-link" data-nav="guide">完整使用指南 ↗</button></div><div class="lg-paths lg-home-paths">${guidePaths.map(p=>pathButton(p,'',true)).join('')}</div></section>`;
+ return `<section class="lg-welcome" aria-labelledby="lg-welcome-title"><div class="lg-welcome-heading"><div><h2 id="lg-welcome-title">第一次來？從適合你的地方開始</h2><p>選一個最接近現在的你，看看建議順序與怎麼使用。</p></div><button class="text-link" data-nav="guide">完整使用指南 ↗</button></div><div class="lg-paths lg-home-paths">${guidePaths.map(p=>pathButton(p,'',true)).join('')}</div></section>`;
 }
 
 export function learningGuide(selected='beginner'){
  const path=guidePaths.find(p=>p.id===selected)||guidePaths[0];
- return `<div class="learning-guide"><div class="lg-heading"><span class="eyebrow">FIND YOUR STARTING POINT</span><h1 id="lg-title" tabindex="-1">從現在的你，開始學日文。</h1><p>先選程度或想做的事，跟著建議走一小段。你可以隨時換路線，也能自由選課。</p></div>
+ return `<div class="learning-guide"><div class="lg-heading"><h1 id="lg-title" tabindex="-1">使用指南</h1><p>先選程度或想做的事，跟著建議走一小段。你可以隨時換路線，也能自由選課。</p></div>
   <section aria-label="依程度或目標選擇學習路線"><div class="lg-paths">${guidePaths.map(p=>pathButton(p,path.id)).join('')}</div></section>
-  <section id="lg-route" class="lg-route" aria-labelledby="lg-route-title"><div class="lg-route-heading"><span class="lg-symbol" aria-hidden="true">${path.symbol}</span><div><span class="eyebrow">YOUR LEARNING ROUTE</span><h2 id="lg-route-title" tabindex="-1">${path.title}，可以這樣開始</h2><p>${path.intro}</p></div></div>
+  <section id="lg-route" class="lg-route" aria-labelledby="lg-route-title"><div class="lg-route-heading"><span class="lg-symbol" aria-hidden="true">${path.symbol}</span><div><h2 id="lg-route-title" tabindex="-1">${path.title}，可以這樣開始</h2><p>${path.intro}</p></div></div>
    <ol class="lg-steps">${path.steps.map((s,i)=>`<li><span class="lg-step-number" aria-hidden="true">${String(i+1).padStart(2,'0')}</span><div><h3>${s.title}</h3><p>${s.body}</p><div class="lg-actions">${action(s.target,i===0?'primary':'secondary')}${s.extra?action(s.extra,'text-link'):''}</div></div></li>`).join('')}</ol>
    <div class="lg-rhythm"><h3>今天先留10分鐘就好</h3><p>這是一種時間分配示例，可以依自己的步調調整。</p><div>${path.rhythm.map(([time,task])=>`<span><strong>${time}</strong>${task}</span>`).join('')}</div></div><p class="lg-next">${path.next}</p>
   </section>
@@ -82,8 +82,8 @@ export function learningGuide(selected='beginner'){
    <article><h3>初中級</h3><p>練習依條件給建議、轉達活動改期，以及說明症狀。</p>${action(grammar('explain-n-desu','從初中級開始'),'text-link')}${action(grammar('hearsay-sou-desu','練習轉述消息'),'text-link')}${action(grammar('to-ba-conditions','開始比較條件句'),'text-link')}${action(course('scene-rescheduled-event','練習轉達改期消息'),'text-link')}${action(course('scene-describe-symptoms','練習說明症狀'),'text-link')}</article>
   </div></section>
   <section class="lg-questions" aria-labelledby="lg-jlpt-title"><h2 id="lg-jlpt-title">日檢複習入口</h2><p>以下依常見教材分類提供選課參考；JLPT 沒有公布各級單字與文法的完整清單。課程完成紀錄不代表通過測驗。</p><details><summary>N5 參考・基礎句與時間</summary><p>複習自我介紹、基本句型與時刻，再試著看懂開館時間。</p>${action(grammar('statement','名詞句'),'text-link')}${action(grammar('time-frequency','時間與頻率'),'text-link')}${action(course('scene-opening-hours','開館時間應用'),'text-link')}</details><details><summary>N4 參考・條件與授受</summary><p>複習條件、授受和委婉請求。</p>${action(grammar('tara-conditions','たら條件'),'text-link')}${action(grammar('giving-and-receiving','授受表達'),'text-link')}${action(grammar('polite-requests','委婉請求'),'text-link')}</details><p>其他級別與完整模擬題可參考 <a href="https://www.jlpt.jp/tw/" target="_blank" rel="noopener noreferrer">JLPT 官方網站</a>。</p></section>
-  <section class="lg-feature-section" aria-labelledby="lg-features-title"><div class="section-title"><h2 id="lg-features-title">每個專區，可以幫你什麼？</h2></div><div class="lg-feature-grid">${guideFeatures.map(f=>`<article><h3>${f.title}</h3><p>${f.body}</p>${action(f.target,'text-link')}</article>`).join('')}</div></section>
-  <section class="lg-questions" aria-labelledby="lg-questions-title"><div class="section-title"><h2 id="lg-questions-title">第一次使用，可能會想知道</h2></div>${guideQuestions.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>
-  <section class="lg-backup"><div><h2>把學過的，安心留下來。</h2><p>語音選擇、每日目標，以及進度匯出／匯入，都在「我的學習」。</p></div>${action(nav('mine','前往我的學習'))}</section>
+  <section class="lg-feature-section" aria-labelledby="lg-features-title"><div class="section-title"><h2 id="lg-features-title">各專區怎麼用</h2></div><div class="lg-feature-grid">${guideFeatures.map(f=>`<article><h3>${f.title}</h3><p>${f.body}</p>${action(f.target,'text-link')}</article>`).join('')}</div></section>
+  <section class="lg-questions" aria-labelledby="lg-questions-title"><div class="section-title"><h2 id="lg-questions-title">常見問題</h2></div>${guideQuestions.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>
+  <section class="lg-backup"><div><h2>進度備份與學習偏好</h2><p>語音選擇、每日目標，以及進度匯出／匯入，都在「我的學習」。</p></div>${action(nav('mine','前往我的學習'))}</section>
  </div>`;
 }

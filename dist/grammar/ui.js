@@ -13,7 +13,7 @@ const roles={topic:'話題',particle:'助詞',noun:'說明的名詞',ending:'句
 const types={choice:'情境選答',build:'詞塊組句',transform:'句尾變換',conjugate:'先分組，再變化'};
 roles.action='動詞';
 const speakButton=(sentence,label='聽完整句子')=>`<button class="g-sound" data-gsound="${esc(plainJapanese(sentence))}" aria-label="${esc(label)}">♪</button>`;
-const heading=(eyebrow,title,sub)=>`<div class="g-heading"><span class="eyebrow">${eyebrow}</span><h1 id="g-title" tabindex="-1">${title}</h1><p>${sub}</p></div>`;
+const heading=(eyebrow,title,sub)=>`<div class="g-heading">${eyebrow?`<span class="eyebrow">${eyebrow}</span>`:''}<h1 id="g-title" tabindex="-1">${title}</h1><p>${sub}</p></div>`;
 const action=(label,id,cls='primary',disabled=false)=>`<button class="${cls}" data-gaction="${id}" ${disabled?'disabled':''}>${label}</button>`;
 
 export function createGrammar(api){
@@ -39,11 +39,11 @@ export function createGrammar(api){
     const preIntermediate=grammarLessons.filter(l=>l.level==='pre-intermediate');
     const courses=lessons=>`<div class="g-course-grid">${lessons.map(l=>{
       const i=grammarLessons.indexOf(l),r=p.lessons[l.id];
-      return `<button class="g-course" data-glesson="${l.id}"><div class="g-course-top"><span class="eyebrow">GRAMMAR ${String(i+1).padStart(2,'0')}</span><span class="pill">${r?.complete?'✓ 已完成':'6 題練習'}</span></div><span class="g-course-symbol" lang="ja">${l.symbol}</span><h3>${l.title}</h3><p>${l.goal}</p><span class="g-course-bottom">${r?.complete?`最佳 ${r.best} / 6 題`:l.guide==='groups'?'看圖解 → 認路線 → 練判斷':l.guide||l.foundation?'看圖解 → 看變化 → 練組句':'看情境 → 拆句 → 組句'} <span aria-hidden="true">↗</span></span></button>`;
+      return `<button class="g-course" data-glesson="${l.id}"><div class="g-course-top"><span class="eyebrow">第 ${String(i+1).padStart(2,'0')} 課</span><span class="pill">${r?.complete?'✓ 已完成':'6 題練習'}</span></div><span class="g-course-symbol" lang="ja">${l.symbol}</span><h3>${l.title}</h3><p>${l.goal}</p><span class="g-course-bottom">${r?.complete?`最佳 ${r.best} / 6 題`:l.guide==='groups'?'看圖解 → 認路線 → 練判斷':l.guide||l.foundation?'看圖解 → 看變化 → 練組句':'看情境 → 拆句 → 組句'} <span aria-hidden="true">↗</span></span></button>`;
     }).join('')}</div>`;
-    return `${heading('BUILD A SENTENCE, SHARE AN IDEA','把詞語，變成你想說的話。','從介紹身分，到日常行動與感受。一次看懂一個變化。')}
+    return `${heading('','基礎文法與初中級文法','從介紹身分，到日常行動與感受。一次看懂一個變化。')}
       ${patternSearch(patternQuery)}
-      <section class="g-hero"><div><span class="eyebrow">JAPANESE FOR YOUR EVERYDAY</span><h2>把今天的日常，<br>說成日文。</h2><p>${grammarLessons.length} 堂短課 · ${grammarLessons.reduce((n,l)=>n+l.examples.length,0)} 組可點擊例句 · ${allGrammarQuestions.length} 道練習</p><div class="g-progress"><span>已完成 ${done} / ${grammarLessons.length} 課</span><progress max="${grammarLessons.length}" value="${done}" aria-label="基礎文法課程完成數"></progress></div></div><div class="g-hero-sentences" aria-hidden="true"><span>学生<b>です</b>。</span><span>本を読み<b>ます</b>。</span><span>きのう、読み<b>ました</b>。</span></div></section>
+      <section class="g-hero"><div><h2>文法學習進度</h2><p>${grammarLessons.length} 堂短課 · ${grammarLessons.reduce((n,l)=>n+l.examples.length,0)} 組可點擊例句 · ${allGrammarQuestions.length} 道練習</p><div class="g-progress"><span>已完成 ${done} / ${grammarLessons.length} 課</span><progress max="${grammarLessons.length}" value="${done}" aria-label="基礎文法課程完成數"></progress></div></div><div class="g-hero-sentences" lang="ja" aria-hidden="true"><span>学生<b>です</b>。</span><span>本を読み<b>ます</b>。</span><span>きのう、読み<b>ました</b>。</span></div></section>
       <div class="section-title"><h2>基礎文法</h2><a class="secondary g-level-link" href="#pre-intermediate-grammar">前往初中級 ↓</a></div>
       ${courses(grammarLessons.filter(l=>l.level!=='pre-intermediate'))}
       <section class="g-level" id="pre-intermediate-grammar" aria-labelledby="g-pre-intermediate-title">
@@ -54,19 +54,19 @@ export function createGrammar(api){
           <button class="secondary g-level-link" data-start="scene-hotel-luggage">情境應用 · 提早到旅館，想先寄放行李 ↗</button>
         </div>
       </section>
-      <div class="g-practice-grid"><section><span class="eyebrow">PUT IT TOGETHER</span><h3>換個情境，再想一次</h3><p>每課隨機抽一題，共 ${grammarLessons.length} 題，把身分、行動與描述放回情境裡。</p>${action(`開始 ${grammarLessons.length} 題綜合練習 →`,'mixed','secondary')}</section><section><span class="eyebrow">REVISIT & REMEMBER</span><h3>${due.length?`${due.length} 個概念，等你再見一次`:'讓學過的句型，慢慢留下來'}</h3><p>${due.length?'每個待複習概念抽兩題，重新留意句子裡的線索。':'答錯的概念會優先加入複習，答對後也會安排間隔複習。'}</p>${action(due.length?'複習易錯與到期概念 →':'目前沒有待複習概念','review','secondary',!due.length)}</section></div>
+      <div class="g-practice-grid"><section><h3>換個情境，再想一次</h3><p>每課隨機抽一題，共 ${grammarLessons.length} 題，把身分、行動與描述放回情境裡。</p>${action(`開始 ${grammarLessons.length} 題綜合練習 →`,'mixed','secondary')}</section><section><h3>${due.length?`${due.length} 個概念，等你再見一次`:'讓學過的句型，慢慢留下來'}</h3><p>${due.length?'每個待複習概念抽兩題，重新留意句子裡的線索。':'答錯的概念會優先加入複習，答對後也會安排間隔複習。'}</p>${action(due.length?'複習易錯與到期概念 →':'目前沒有待複習概念','review','secondary',!due.length)}</section></div>
       ${weak.length?`<section class="g-weak"><h2>再留意這幾個地方</h2><p>同一概念連續答對兩次後移出易錯清單，之後仍會間隔複習。</p><div class="button-row">${weak.map(id=>`<button class="secondary" data-glesson="${allGrammarQuestions.find(q=>q.use===id).lesson}">${grammarSkills[id]} · 回看教學</button>`).join('')}</div></section>`:''}
       <details class="g-sources"><summary>教材與複習方式</summary><p>本站編寫繁體中文解說與練習，參照入門教材核對基本用法。完成表示已做完本課六題，最佳分數保留每組練習首次送出答案的結果。</p><p>答錯概念立即加入複習；答對後依連續答對次數安排約 1、3、7、14 天後複習。練習題取自這 ${grammarLessons.length} 課的 ${allGrammarQuestions.length} 題；綜合練習會隨機抽題。作答即時保存，離開後可重新開始一組。進度可於「我的學習」匯出。</p>${grammarSources.map(([label,url])=>`<a href="${url}" target="_blank" rel="noopener">${label} ↗</a>`).join('')}</details>`;
   }
   function study(){
     const l=lesson(),e=l.examples[exampleIndex],part=e.parts[tokenIndex];
-    return `${action('← 所有文法課程','overview','back')}${heading(`GRAMMAR ${String(grammarLessons.indexOf(l)+1).padStart(2,'0')} · ${l.symbol}`,l.title,l.subtitle)}
-      <section class="g-scene"><span class="eyebrow">IMAGINE THIS</span><h2>把自己放進這個情境</h2><p>${l.scene}</p></section>
+    return `${action('← 所有文法課程','overview','back')}${heading(`第 ${String(grammarLessons.indexOf(l)+1).padStart(2,'0')} 課 · <span lang="ja">${esc(l.symbol)}</span>`,l.title,l.subtitle)}
+      <section class="g-scene"><h2>使用情境</h2><p>${l.scene}</p></section>
       ${l.guide?renderGuide(l):''}${l.foundation?foundationGuide(l.id,foundationCard):''}
       ${l.relatedLesson?`<p><button class="secondary" data-glesson="${esc(l.relatedLesson.id)}">${esc(l.relatedLesson.label)}</button></p>`:''}
-      <div class="g-study-grid"><aside class="g-rule"><span class="eyebrow">TAKE THIS PATTERN WITH YOU</span><h2>先記住這個關係</h2><p>${l.rule}</p><div class="g-formula">${l.pattern}</div><ul>${l.notes.map(n=>`<li>${text(n)}</li>`).join('')}</ul></aside>
-      <section class="g-breakdown"><div class="section-title"><h2>一句話，一塊一塊看懂</h2></div><p class="muted">選個情境，再點詞塊，看看它在本句的作用。</p><div class="g-example-tabs" role="group" aria-label="切換文法例句">${l.examples.map((ex,i)=>`<button data-gexample="${i}" aria-pressed="${i===exampleIndex}">${String(i+1).padStart(2,'0')} ${ex.scene}</button>`).join('')}</div>
-      <div class="g-token-sentence" lang="ja">${e.parts.map((t,i)=>`<button class="g-token g-role-${t.role}" data-gtoken="${i}" aria-pressed="${i===tokenIndex}" aria-label="${esc(plainJapanese(t.jp))}：${roles[t.role]}">${text(t.jp,'',false)}<small>${roles[t.role]}</small></button>`).join('')}<span>。</span></div><p class="g-translation">${e.zh} ${speakButton(exampleSentence(e))}</p>
+      <div class="g-study-grid"><aside class="g-rule"><h2>用法與接續</h2><p>${l.rule}</p><div class="g-formula">${l.pattern}</div><ul>${l.notes.map(n=>`<li>${text(n)}</li>`).join('')}</ul></aside>
+      <section class="g-breakdown"><div class="section-title"><h2>拆解例句</h2></div><p class="muted">選個情境，再點詞塊，看看它在本句的作用。</p><div class="g-example-tabs" role="group" aria-label="切換文法例句">${l.examples.map((ex,i)=>`<button data-gexample="${i}" aria-pressed="${i===exampleIndex}">${String(i+1).padStart(2,'0')} ${ex.scene}</button>`).join('')}</div>
+      <div class="g-token-sentence" lang="ja">${e.parts.map((t,i)=>`<button class="g-token g-role-${t.role}" data-gtoken="${i}" aria-pressed="${i===tokenIndex}">${text(t.jp,'',false)}<small lang="zh-Hant">${roles[t.role]}</small></button>`).join('')}<span>。</span></div><p class="g-translation">${e.zh} ${speakButton(exampleSentence(e))}</p>
       <div class="g-token-note" role="status"><span class="g-role-label">${roles[part.role]}</span><strong lang="ja">${text(part.jp)}</strong><p>${part.note}</p></div>
       <p class="g-small-note">顏色搭配文字標籤，幫你辨認句子關係；只說明這個例句的用法。</p></section></div>
       <div class="g-study-end"><div><h2>${l.guide==='groups'?'認識三條路線了，換你判斷':'換你把意思，組成一句話'}</h2><p>${l.guide==='groups'?'六個小問題，練習分類與容易混淆的單字。':'每課六題，從選句到自己排列。可先調整詞塊，再送出答案。'}</p></div>${action('開始本課六題練習 →','practice')}</div>`;
