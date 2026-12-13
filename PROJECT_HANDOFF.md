@@ -4,6 +4,8 @@
 
 ## 現況與入口
 
+- **v1.25.0** 新增初中級第 50～52 課受身，共 52 堂文法、312 題。14 支測試通過，瀏覽器完成新增 18 題、重載、易錯複習、可能形連結與 390px 圖解檢查。實際日文音訊待驗。 [版本紀錄](RELEASE-v1.25.0.md)
+
 - **v1.24.0** 更新今日學習首頁，新增句型與助詞搜尋、生活短讀。14 組自動檢查及桌面、手機寬度預覽通過。實體手機與日文語音品質尚待實測。 [版本紀錄](RELEASE-v1.24.0.md) · [課程索引](../COURSE_INDEX.md)
 - [dist/index.html](dist/index.html) 為網站入口，GitHub Pages 工作流程發布 `dist/`。
 - `npm start` 啟動本機預覽，`npm run check` 檢查語法，`npm test` 執行 14 組測試。使用說明見 [README](README.md)；版本與回復方式見 [RESTORE](RESTORE.md)。

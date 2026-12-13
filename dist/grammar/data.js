@@ -8,6 +8,7 @@ import {requestLessons,requestSkills} from './requests.js';
 import {completionAndChangeLessons,completionAndChangeSkills} from './completion-and-change.js';
 import {reportAndGuessLessons,reportAndGuessSkills} from './report-and-guess.js';
 import {sequenceAndConditionLessons,sequenceAndConditionSkills} from './sequence-and-conditions.js';
+import {passiveLessons,passiveSkills} from './passive.js';
 const token=(jp,role,note)=>({jp,role,note});
 const topic=(jp,meaning)=>token(jp,'topic',`${meaning}，是這句話談論的對象。`);
 const wa=()=>token('は','particle','把前面的對象提出來當話題。這個助詞寫作「は」，讀作「わ」。');
@@ -38,6 +39,7 @@ export const grammarSkills={
   ...completionAndChangeSkills,
   ...reportAndGuessSkills,
   ...sequenceAndConditionSkills,
+  ...passiveSkills,
   'statement-meaning':'名詞句・說明身分與類別','statement-order':'名詞句・話題與句子順序',
   'negative-meaning':'否定句・理解「不是」','negative-form':'否定句・名詞句尾變化',
   'question-form':'疑問句・「ですか」的問法','question-reply':'疑問句・依事實回答',
@@ -417,8 +419,12 @@ grammarLessons.push(...requestLessons);
 grammarLessons.push(...completionAndChangeLessons);
 grammarLessons.push(...reportAndGuessLessons);
 grammarLessons.push(...sequenceAndConditionLessons);
+grammarLessons.push(...passiveLessons);
 export const allGrammarQuestions=grammarLessons.flatMap(l=>l.questions.map(q=>({...q,lesson:l.id})));
 export const grammarSources=[
+  ['國際交流基金《いろどり》：受身的視角與動詞接法','https://www.irodori.jpf.go.jp/assets/data/elementary02/pdf/Z_L10.pdf'],
+  ['國際交流基金《いろどり》：活動公告中的受身','https://www.irodori.jpf.go.jp/assets/data/elementary02/pdf/Z_L07.pdf'],
+  ['東京外國語大學：受動態的動作主與接受者','https://www.coelang.tufs.ac.jp/modules/grammar/gmod/contents/card/038.html'],
   ['國際交流基金：傳聞與樣態的そうだ','https://www.jpf.go.jp/j/project/japanese/teach/tsushin/grammar/201012.html'],
   ['東京外國語大學：かもしれません','https://www.coelang.tufs.ac.jp/mt/ja/gmod/courses/c02/lesson38/step1/explanation/076.html'],
   ['國際交流基金：てしまう的完成與不如預期','https://www.jpf.go.jp/j/urawa/j_rsorcs/textbook/setsumei_pdf/setsumei14_4.pdf'],
