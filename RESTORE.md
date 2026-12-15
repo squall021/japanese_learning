@@ -8,6 +8,8 @@
 
 | 標籤 | 用途 |
 | --- | --- |
+| v1.27.0 | [N5～N1 分級單字](RELEASE-v1.27.0.md) |
+| checkpoint-20261215-1932-before-jlpt | 分級單字前的 v1.26.1，提交 3ee6df6。回復前請先匯出新版進度，舊版不識別新增的分級詞卡與熟悉度。 |
 | checkpoint-20261213-2130-before-vocabulary-regression-fixes | 修正文法搜尋振假名與單字複習去重前的 v1.26.0，提交 b5cd27d |
 | v1.26.1 | 振假名點按與共用複習去重修正。 [版本紀錄](RELEASE-v1.26.1.md) |
 | checkpoint-20261213-2110-before-vocabulary-pages | 發布單字頁與介面調整前的 v1.25.0，提交 35e8a31 |

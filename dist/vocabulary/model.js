@@ -1,3 +1,5 @@
+import {godanRows,tePatterns} from '../grammar/verbs.js';
+import rows from './data/index.js';
 import {allWords,lessons} from '../data.js';
 import {n5ReferenceIds} from './n5-reference.js';
 
@@ -68,20 +70,88 @@ for(const word of allWords){
 
 export const courseVocabulary=[...catalog.values()];
 const entriesBySourceId=new Map(courseVocabulary.flatMap(word=>word.sources.map(source=>[source.id,word])));
-export const availableVocabLevels=['N5','N4','N3','N2','N1'].filter(level=>courseVocabulary.some(word=>word.levels.includes(level)));
+export const availableVocabLevels=['N5','N4','N3','N2','N1'];
 
-const searchIndex=courseVocabulary.map(word=>({
+function parts(pos){
+  const tags=new Map();
+  for(const code of pos){
+    if(code==='n')tags.set('noun','名詞');
+    if(code==='adj-i'||code==='adj-ix')tags.set('i','い形容詞');
+    if(code==='adj-na')tags.set('na','な形容詞');
+    if(code.startsWith('adv'))tags.set('adverb','副詞');
+    if(/^v[15ksz]/.test(code))tags.set('verb',code.startsWith('v5')?'五段動詞':code.startsWith('v1')?'一段動詞':code==='vs'?'する動詞':'不規則動詞');
+  }
+  const labels=[...tags.values()];
+  if(!labels.length){
+    tags.set('other',true);
+    labels.push(({pn:'代名詞',conj:'接續詞',int:'感嘆詞',num:'數詞',ctr:'量詞',exp:'固定說法',prt:'助詞',pref:'接頭詞',suf:'接尾詞','adj-pn':'連體詞'})[pos[0]]||'其他');
+  }
+  if(pos.includes('vi'))labels.push('自動詞');
+  if(pos.includes('vt'))labels.push('他動詞');
+  return {types:[...tags.keys()],label:labels.join('・')};
+}
+
+// The course ID remains the single scheduling key for shared entries.
+const graded=new Map();
+const wordsById=new Map(allWords.map(w=>[w.id,w]));
+export const levelCounts={};
+for(const [key,n,jp,reading,meaning,pos,source] of rows){
+  const level='N'+n,id=source||'jlpt-'+key;
+  const original=entriesBySourceId.get(id);
+  if(original&&!original.levels.includes(level))original.levels.push(level);
+  const gloss=original&&n===5?original.meaning:meaning;
+  const word={key,id,jp,reading,meaning:gloss,zh:gloss,levels:[level],sources:original?.sources||[],pos};
+  graded.set(id,word);
+  if(!source)wordsById.set(id,word);
+  levelCounts[level]=(levelCounts[level]||0)+1;
+}
+export const studyWord=id=>wordsById.get(id);
+export const gradedWord=id=>graded.get(entriesBySourceId.get(id)?.id||id);
+export const cardIds=word=>word.sources.length?word.sources.map(w=>w.id):[word.id];
+const makeIndex=words=>words.map(word=>({
   word,
   fields:[word.jp,word.reading,word.meaning,word.label,...word.sources.map(source=>lessons.find(lesson=>lesson.id===source.lesson).title)].map(normalize)
 }));
+const courseIndex=makeIndex(courseVocabulary);
+let gradedIndex;
 
-export function filterVocabulary({query='',level='all',type='all'}={}){
+export function filterVocabulary({query='',level='all',type='all',scope='course'}={}){
   const terms=query.trim().split(/\s+/).map(normalize).filter(Boolean);
-  return searchIndex.filter(({word,fields})=>
-    (level==='all'||word.levels.includes(level))&&(type==='all'||word.type===type)&&
+  const index=scope==='course'?courseIndex:(gradedIndex??=makeIndex([...graded.values()].map(w=>Object.assign(w,parts(w.pos)))));
+  return index.filter(({word,fields})=>
+    (level==='all'||word.levels.includes(level))&&(type==='all'||(word.types?word.types.includes(type):word.type===type))&&
     terms.every(term=>fields.some(value=>value.includes(term)))
   ).map(({word})=>word);
 }
 
-export const vocabularyEntry=id=>entriesBySourceId.get(id);
-export const isVocabularyInReview=(id,cards)=>vocabularyEntry(id)?.sources.some(source=>Object.hasOwn(cards,source.id))??Object.hasOwn(cards,id);
+export const vocabularyEntry=id=>entriesBySourceId.get(id)||graded.get(id);
+export const isVocabularyInReview=(id,cards)=>vocabularyEntry(id)?.sources.some(source=>Object.hasOwn(cards,source.id))||Object.hasOwn(cards,id);
+
+// A dictionary may tag a secondary or uncommon sense as a suru verb.
+const commonSuru=new Set('結婚 散歩 仕事 質問 洗濯 掃除 電話 勉強 料理 旅行 練習 案内 運転 運動 会話 競争 計画 研究 失敗 出席 出発 準備 紹介 招待 説明 相談 卒業 退院 入院 発音 復習 約束 予習 予約 利用 連絡 確認 選択 変更'.split(' '));
+
+// Keep the reading explicit so 来る → きます／こない is unambiguous.
+export function vocabularyForms({jp,reading,pos}){
+  const kind=pos.find(code=>/^v[15ksz]/.test(code));
+  if(!kind)return null;
+  const stem=reading.slice(0,-1),tail=reading.slice(-1);
+  let masu,nai,te;
+  if(kind==='vk')return ['きます','こない','きて','きた'];
+  if(kind==='vs-i'||(kind==='vs'&&(reading.endsWith('する')||commonSuru.has(jp)))){
+    const base=reading.endsWith('する')?reading.slice(0,-2):reading;
+    return ['します','しない','して','した'].map(end=>base+end);
+  }
+  if(kind.startsWith('v1')&&tail==='る'){
+    masu=stem+'ます';
+    nai=stem+'ない';
+    te=stem+'て';
+  }else if(kind.startsWith('v5')){
+    const row=godanRows.find(([last])=>last===tail);
+    const pattern=tePatterns.find(p=>p.tails.includes(tail));
+    if(!row||!pattern)return null;
+    masu=stem+(kind==='v5aru'?'い':row[1])+'ます';
+    nai=kind==='v5r-i'?'ない':stem+row[2]+'ない';
+    te=stem+(kind==='v5k-s'?'って':kind==='v5u-s'?'うて':pattern.ending);
+  }else return null;
+  return [masu,nai,te,te.slice(0,-1)+(te.endsWith('で')?'だ':'た')];
+}

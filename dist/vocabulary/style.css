@@ -46,3 +46,35 @@
   .workspace { padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
   html { scroll-padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 }
+
+.vocab-mode { margin: 0 0 1rem; border-bottom: 1px solid var(--line); gap: 16px; }
+.vocab-mode button { border: none; border-radius: 0; border-bottom: 3px solid transparent; padding-inline: 4px; }
+.vocab-mode button[aria-pressed=true] { background: transparent; }
+.vocab-tools,.vocab-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.vocab-tools [data-vocab-save] { font-size:1.5rem; width:44px; min-height:44px; color:var(--green-dark); }
+.vocab-tools [aria-pressed=true] { color:#985911; }
+.vocab-actions { margin-top:12px; }
+.vocab-actions .secondary { margin:0; padding:6px 10px; font-size:.875rem; flex:1 0 auto; }
+.vocab-actions [aria-pressed=true] { background:var(--sage); color:var(--green-dark); }
+.vocab-example { overflow-wrap:anywhere; line-height:1.75; }
+.vocab-example small a { text-decoration:underline; color:var(--green-dark); }
+.vocab-example summary { cursor:pointer; padding-block:8px; }
+.vocab-card { overflow-wrap:anywhere; }
+
+.vocab-more { margin-top:10px; border-top:1px solid var(--line); }
+.vocab-more > summary { cursor:pointer; padding-top:12px; min-height:44px; font-weight:600; color:var(--green-dark); }
+.vocab-pagination select { min-height:44px; padding:6px; border-radius:7px; }
+#vocab-status { scroll-margin-top:80px; }
+@media(max-width:600px) {
+  .vocab-levels { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  .vocab-levels button { padding-inline:1px; font-size:.85rem; }
+  .vocab-heading { align-items:center; }
+  .vocab-heading p { display:none; }
+  .vocab-filters { margin-top:10px; padding-block:10px; }
+  .vocab-mode { margin:0 0 10px; }
+  .vocab-input input { flex-basis:8rem; }
+}
+
+.vocab-forms { display:grid; grid-template-columns:auto 1fr; gap:6px 12px; align-items:center; text-align:left; }
+.vocab-forms dd { display:flex; align-items:center; justify-content:space-between; margin:0; }
+.vocab-forms dt { font-size:.85rem; color:var(--muted); }

@@ -12,7 +12,7 @@ import {grammarLessons} from './dist/grammar/data.js';
 import {particleLessons} from './dist/particles/data.js';
 import {readFileSync} from 'node:fs';
 import {createVocabulary} from './dist/vocabulary/ui.js';
-import {courseVocabulary,filterVocabulary,isVocabularyInReview} from './dist/vocabulary/model.js';
+import {vocabularyForms,studyWord,courseVocabulary,filterVocabulary,isVocabularyInReview} from './dist/vocabulary/model.js';
 import {createReading,hasReading} from './dist/reading/ui.js';
 import {shortReadings} from './dist/reading/data.js';
 import {scenes as phrasebookScenes} from './dist/phrasebook/data.js';
@@ -35,7 +35,7 @@ function node(s){if(!nodes.has(s))nodes.set(s,{focus(){},scrollIntoView(){},inne
 globalThis.document={querySelector:node,querySelectorAll:()=>[]};globalThis.window={scrollTo(){}};
 const context={shuffled,particleText,plainJapanese,acceptedScenarioAnswers,scenarioAnswerMarkup,recordScenarioAnswer,cleanCourseProgress,canFinishCourse,finishScenarioPractice,scenarioTeaching,scenarioGrammarLinks,scenarioCourseList,scenarioNotice,emptyGrammar,cleanGrammar,createGrammar,emptyParticles,cleanParticles,createParticles,cleanWritingProgress,loadHandwritingFixture:async()=>({openHandwriting:options=>{writingOptions=options;}}),lessons,allWords,kanaRows,comboRows,console,Date,Math,JSON,Intl,Set,Blob,URL,setTimeout:()=>0,clearTimeout(){},window:{scrollTo(){}},localStorage:{getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v)},document:{body:{dataset:{}},querySelector:node,querySelectorAll:()=>[],addEventListener:(k,f)=>{events[k]??=f;}}};
 vm.createContext(context);
-Object.assign(context,{emptyPhrasebook,cleanPhrasebook,createPhrasebook,guidePaths,learningGuide,homeGuide,hasLearningHistory,dueGrammarSkills,dueParticleUsages,createReading,hasReading,createVocabulary,isVocabularyInReview});
+Object.assign(context,{studyWord,emptyPhrasebook,cleanPhrasebook,createPhrasebook,guidePaths,learningGuide,homeGuide,hasLearningHistory,dueGrammarSkills,dueParticleUsages,createReading,hasReading,createVocabulary,isVocabularyInReview});
 const code=readFileSync('dist/app.js','utf8').replace(/^import[^\n]+\n/gm,'').replace("()=>import('./handwriting/handwriting.js')",'loadHandwritingFixture');
 vm.runInContext(code,context);
 const run=code=>vm.runInContext(code,context);
@@ -314,3 +314,48 @@ assert.equal(JSON.parse(memory.get('hiyori-v1')).goal,5);
 console.log('PASS: vocabulary list, N5 and part-of-speech queries, shared card identities, backup compatibility and storage conflict guard.');
 console.log(`PASS: direct home actions and five-card review; ${grammarLessons.length+particleLessons.length} searchable lessons, Japanese/Chinese queries, three reading pages and cross-links.`);
 console.log('PASS: first-visit guide and live links; 24 scenario flows / 129 first-answer submissions; hotel speaking prompt, listening fallback and scoring; writing resume, local backup import, and protection against stale tab writes.');
+
+const gradedWords=filterVocabulary({scope:'jlpt'});
+assert.equal(gradedWords.length,7811);
+assert.equal(new Set(gradedWords.map(w=>w.id)).size,7811);
+assert.equal(gradedWords.filter(w=>w.sources.length).length,108);
+for(const [level,count] of Object.entries({N5:674,N4:630,N3:1659,N2:1778,N1:3070})){
+  const list=filterVocabulary({scope:'jlpt',level});
+  assert.equal(list.length,count);
+  const data=(await import(`./dist/vocabulary/data/${level.toLowerCase()}.js`)).default;
+  assert.deepEqual(data.map(row=>row[0]),list.map(word=>word.key));
+  for(const [key,sentence,translation,ja,cn] of data){
+    assert.ok(sentence.trim()&&translation.trim(),key);
+    assert.doesNotMatch(plainJapanese(sentence),/[{}|]/,key);
+    if(ja)assert.match(String(ja),/^\d+$/);
+    if(cn)assert.match(String(cn),/^\d+$/);
+  }
+  for(const word of list){
+    assert.ok(word.meaning.trim()&&word.jp&&word.reading&&word.label&&studyWord(word.id),word.key);
+  }
+}
+assert.equal(filterVocabulary({scope:'jlpt',type:'verb',level:'N4',query:'ヨヤク'}).find(w=>w.jp==='予約').id,'scene-reservation-date-w1');
+assert.equal(filterVocabulary({scope:'jlpt',level:'N5',query:'貓'}).find(w=>w.jp==='猫').id,'neko');
+assert.deepEqual([...run('validate({version:1,cards:{},progress:{},saved:[]}).mastered')],[]);
+context.vocabIds=gradedWords.map(w=>w.id);
+const fullBackup=run(`JSON.stringify({...defaults(),saved:vocabIds,mastered:vocabIds,
+  cards:Object.fromEntries(vocabIds.map(id=>[id,{due:2500000000000,interval:365,reps:20}]))},null,2)`);
+assert.ok(Buffer.byteLength(fullBackup)<5000000);
+context.vocabBackup=fullBackup;
+const restored=run('validate(JSON.parse(vocabBackup))');
+assert.equal(restored.saved.length,7811);
+assert.equal(restored.mastered.length,7811);
+assert.equal(Object.keys(restored.cards).length,7811);
+assert.equal(restored.cards['jlpt-75012ef36e'].reps,20);
+console.log('PASS: five JLPT levels, 7811 bilingual entries, 108 shared cards, full backup round trip.',Buffer.byteLength(fullBackup),'bytes');
+
+for(const [reading,expected] of Object.entries({
+  'いく':'いきます いかない いって いった','くる':'きます こない きて きた',
+  'ある':'あります ない あって あった','のむ':'のみます のまない のんで のんだ',
+  'あずける':'あずけます あずけない あずけて あずけた','よやく':'よやくします よやくしない よやくして よやくした',
+  'いらっしゃる':'いらっしゃいます いらっしゃらない いらっしゃって いらっしゃった',
+  'とう':'といます とわない とうて とうた'
+})){
+  const word=gradedWords.find(w=>w.reading===reading&&w.types.includes('verb'));
+  assert.deepEqual(vocabularyForms(word),expected.split(' '));
+}
