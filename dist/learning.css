@@ -478,3 +478,17 @@ main .text-link { font-size: .875rem; }
 @media (prefers-reduced-motion: reduce) {
   #toast, button { transition: none; }
 }
+
+/* Progress protection, confirmation and keyboard feedback. */
+.storage-conflict[hidden], #import-error[hidden] { display: none; }
+.storage-conflict, #import-error, .import-replace { line-height: 1.65; overflow-wrap: anywhere; }
+.storage-conflict .button-row { display: flex; flex-wrap: wrap; gap: 8px; }
+#import-error { color: #863e21; font-weight: 600; }
+.import-counts { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+.import-counts :is(th, td) { padding: .35rem .2rem; border-bottom: 1px solid var(--line); text-align: right; }
+.import-counts th:first-child { text-align: left; }
+.import-replace { display: block; padding: .5rem 0; cursor: pointer; }
+.import-replace input { width: 1.25rem; height: 1.25rem; vertical-align: middle; }
+.g-feedback p { color: var(--muted); font-size: .9375rem; }
+.g-feedback > strong { color: var(--muted); font-size: .875rem; }
+.flashcard h2, #vocab-status, #favorites-title { scroll-margin-block: 5rem; }

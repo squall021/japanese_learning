@@ -246,7 +246,7 @@ class WritingPractice {
     this.query('#hw-guide').innerHTML = this.paths('hw-compare-guide');
     this.query('#hw-demo').innerHTML = '';
     if (!this.draft.recorded) {
-      this.options.onComplete(this.char, this.mode);
+      this.draft.saved = this.options.onComplete(this.char, this.mode);
       this.draft.recorded = true;
     }
     this.query('#hw-progress').textContent = this.progressText();
@@ -254,7 +254,7 @@ class WritingPractice {
     const comparison = this.query('#hw-comparison');
     comparison.hidden = false;
     comparison.innerHTML = `<p class="eyebrow">完成一次練習，就是進步</p><h3>把你的筆跡，和範例放在一起。</h3><p>${countFeedback(this.draft.strokes.length, this.template.paths.length)}</p><div class="hw-compare-pair"><figure>${this.svg(this.paths('hw-demo-stroke'), '標準筆順範例')}<figcaption>範例</figcaption></figure><figure>${this.svg(this.draft.strokes.map(s => `<path d="${pathFromPoints(s)}" class="hw-user-stroke"/>`).join(''), '你的手寫筆跡')}<figcaption>你的筆跡</figcaption></figure></div><p class="hw-note">上方寫字板也疊上範字，方便比較。本次只記錄練習與筆畫數，不判定字形正確或熟練。</p><div class="button-row"><button class="secondary" data-hw="again">再寫一次</button>${this.mode === 'trace' ? '<button class="primary" data-mode="free">試試自己寫 →</button>' : '<button class="primary" data-hw="next">練習下一個 →</button>'}</div>`;
-    this.message('已保存本次練習次數。向下看看範字對照。');
+    this.message(this.draft.saved === false ? '練習次數尚未保存，請關閉練習後匯出此分頁進度。' : '已保存本次練習次數。向下看看範字對照。');
     comparison.scrollIntoView({ block: 'nearest', behavior: 'auto' });
   }
   switchMode(mode) {

@@ -30,6 +30,11 @@ export function cleanCourseProgress(l,raw){
   const p={step:raw.step,complete:!!raw.complete};
   if(Number.isInteger(raw.best)&&raw.best>=0&&Number.isInteger(raw.attempts)&&raw.attempts>0){p.best=Math.min(raw.best,l.questions.length);p.attempts=Math.min(raw.attempts,1000000);}
   if(l.kind==='application'&&p.best===undefined){p.complete=false;p.step=Math.min(p.step,3);}
+  // maxStep is optional for pre-1.27.1 backups. Never bypass application practice.
+  if(Number.isInteger(raw.maxStep)){
+    const reached=Math.min(raw.maxStep,canFinishCourse(l,p)?4:3);
+    if(reached>p.step)p.maxStep=reached;
+  }
   return p;
 }
 export const canFinishCourse=(l,p)=>l.kind!=='application'||(Number.isInteger(p?.best)&&p.attempts>0);

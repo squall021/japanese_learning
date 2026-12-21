@@ -56,7 +56,7 @@ export function createGrammar(api){
       </section>
       <div class="g-practice-grid"><section><h3>換個情境，再想一次</h3><p>每課隨機抽一題，共 ${grammarLessons.length} 題，把身分、行動與描述放回情境裡。</p>${action(`開始 ${grammarLessons.length} 題綜合練習 →`,'mixed','secondary')}</section><section><h3>${due.length?`${due.length} 個概念，等你再見一次`:'讓學過的句型，慢慢留下來'}</h3><p>${due.length?'每個待複習概念抽兩題，重新留意句子裡的線索。':'答錯的概念會優先加入複習，答對後也會安排間隔複習。'}</p>${action(due.length?'複習易錯與到期概念 →':'目前沒有待複習概念','review','secondary',!due.length)}</section></div>
       ${weak.length?`<section class="g-weak"><h2>再留意這幾個地方</h2><p>同一概念連續答對兩次後移出易錯清單，之後仍會間隔複習。</p><div class="button-row">${weak.map(id=>`<button class="secondary" data-glesson="${allGrammarQuestions.find(q=>q.use===id).lesson}">${grammarSkills[id]} · 回看教學</button>`).join('')}</div></section>`:''}
-      <details class="g-sources"><summary>教材與複習方式</summary><p>本站編寫繁體中文解說與練習，參照入門教材核對基本用法。完成表示已做完本課六題，最佳分數保留每組練習首次送出答案的結果。</p><p>答錯概念立即加入複習；答對後依連續答對次數安排約 1、3、7、14 天後複習。練習題取自這 ${grammarLessons.length} 課的 ${allGrammarQuestions.length} 題；綜合練習會隨機抽題。作答即時保存，離開後可重新開始一組。進度可於「我的學習」匯出。</p>${grammarSources.map(([label,url])=>`<a href="${url}" target="_blank" rel="noopener">${label} ↗</a>`).join('')}</details>`;
+      <details class="g-sources"><summary>教材與複習方式</summary><p>本站編寫繁體中文解說與練習，參照入門教材核對基本用法。完成表示已做完本課六題，最佳分數保留每組練習首次送出答案的結果。</p><p>答錯概念立即加入複習；答對後依連續答對次數安排約 1、3、7、14 天後複習。練習題取自這 ${grammarLessons.length} 課的 ${allGrammarQuestions.length} 題；綜合練習會隨機抽題。作答後會嘗試保存，離開後可重新開始一組。進度可於「我的學習」匯出。</p>${grammarSources.map(([label,url])=>`<a href="${url}" target="_blank" rel="noopener">${label} ↗</a>`).join('')}</details>`;
   }
   function study(){
     const l=lesson(),e=l.examples[exampleIndex],part=e.parts[tokenIndex];
@@ -83,7 +83,7 @@ export function createGrammar(api){
   function questionPage(){
     const q=session.queue[session.index],answered=session.answered,correct=session.correct;
     const title=session.kind==='lesson'?lesson().title:session.kind==='mixed'?'把學過的句型，放回生活裡。':'換個角度，再理解一次。';
-    return `${action('← 回文法課程','overview','back')}${heading('A SENTENCE OF YOUR OWN',title,'先讀情境，再選句或組句。每題作答會即時保存；離開後可重新開始一組。')}
+    return `${action('← 回文法課程','overview','back')}${heading('A SENTENCE OF YOUR OWN',title,'先讀情境，再選句或組句。每題作答後會嘗試保存，離開後可重新開始一組。')}
       <section class="g-question"><div class="g-question-top"><span>第 ${session.index+1} / ${session.queue.length} 題 · ${types[q.type]}</span><span>${session.score} 題答對</span></div><progress value="${session.index+(answered?1:0)}" max="${session.queue.length}" aria-label="本次文法練習進度"></progress><span class="eyebrow">THE SITUATION</span><h2>${text(q.context)}</h2>
       ${q.type==='transform'||q.type==='conjugate'?`<div class="g-transform-source"><span>${q.sourceLabel||'原句'}</span><p lang="ja">${text(q.source)}</p></div>`:''}
       ${q.type==='conjugate'?groupQuestion(q):''}
@@ -98,7 +98,7 @@ export function createGrammar(api){
   }
   function result(){
     const missed=[...new Set(session.missed)],next=session.kind==='lesson'?grammarLessons[grammarLessons.findIndex(l=>l.id===lessonId)+1]:null;
-    return `${heading('ONE STEP FORWARD','你想說的，又清楚了一點。','保留做對的地方，也看看可以再留意的概念。')}<section class="g-result"><span class="g-score">${session.score}<small> / ${session.queue.length}</small></span><h2>本次答對題數</h2><p>${missed.length?'本次答錯的概念已記錄。可以先回看教學，再重新練習。':'這組練習都答對了！之後也會安排間隔複習。'}</p>${missed.length?`<div class="button-row">${missed.map(id=>`<button class="secondary" data-glesson="${allGrammarQuestions.find(q=>q.use===id).lesson}">${grammarSkills[id]} · 回看教學</button>`).join('')}</div>`:''}<div class="button-row">${action('回文法課程','overview','secondary')}${action('再練一組','retry')}${next?`<button class="secondary" data-glesson="${next.id}">下一課：${next.symbol} →</button>`:''}</div></section>`;
+    return `${heading('ONE STEP FORWARD','你想說的，又清楚了一點。','保留做對的地方，也看看可以再留意的概念。')}<section class="g-result"><span class="g-score">${session.score}<small> / ${session.queue.length}</small></span><h2>本次答對題數</h2><p>${api.storageMessage?.()?'本次結果暫留在此分頁，請先匯出備份。':missed.length?'本次答錯的概念已記錄。可以先回看教學，再重新練習。':'這組練習都答對了！之後也會安排間隔複習。'}</p>${missed.length?`<div class="button-row">${missed.map(id=>`<button class="secondary" data-glesson="${allGrammarQuestions.find(q=>q.use===id).lesson}">${grammarSkills[id]} · 回看教學</button>`).join('')}</div>`:''}<div class="button-row">${action('回文法課程','overview','secondary')}${action('再練一組','retry')}${next?`<button class="secondary" data-glesson="${next.id}">下一課：${next.symbol} →</button>`:''}</div></section>`;
   }
   function prepareQuestion(){
     const q=session.queue[session.index];Object.assign(session,{answered:false,correct:false,formCorrect:false,selected:null,groupSelected:null,groupCorrect:false,formStage:false,tiles:[],options:q.options?shuffleGrammar(q.options):[],bank:q.parts?shuffleGrammar(q.parts.map((_,i)=>i)):[]});

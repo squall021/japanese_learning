@@ -107,7 +107,14 @@ export function createPhrasebook(api){
    if(d.froute){const route=rehearsalRoutes.find(r=>r.id===d.froute);if(route){current=null;startRehearsal(route.sceneIds,route.title);}return true;}
    if(d.fpocketSound||d.fpocketCard){const line=pocketLine(d.fpocketSound||d.fpocketCard);if(line){if(d.fpocketSound)api.speak(plainJapanese(line.jp),button,{rate});else largeCard(line);}return true;}
    if(d.freply){const p=current?selected().replyPractice:null;if(p?.options.some(o=>o.id===d.freply)){api.stopSpeech();replyChoice=d.freply;showPrompt=true;refresh('#f-reply-result');document.querySelector('#f-reply-result')?.scrollIntoView({block:'nearest'});}return true;}
-   if(d.fsave){if(toggleSaved(book(),d.fsave)){api.changed();refresh(`[data-fsave="${d.fsave}"]`);}return true;}
+   if(d.fsave){
+     const before=book().saved;
+     if(toggleSaved(book(),d.fsave)){
+       if(api.changed()===false)book().saved=before;
+       else refresh(`[data-fsave="${d.fsave}"]`);
+     }
+     return true;
+   }
    if(d.fcategory){
     if(d.fcategory==='all'||categories.some(c=>c.id===d.fcategory)){
      category=d.fcategory;

@@ -8,14 +8,15 @@ import {createGrammar} from './dist/grammar/ui.js';
 import {emptyPhrasebook,cleanPhrasebook} from './dist/phrasebook/model.js';
 import {createPhrasebook} from './dist/phrasebook/ui.js';
 import {guidePaths,guideFeatures,learningGuide,homeGuide,hasLearningHistory} from './dist/guide.js';
-import {grammarLessons} from './dist/grammar/data.js';
-import {particleLessons} from './dist/particles/data.js';
+import {grammarLessons,grammarSkills} from './dist/grammar/data.js';
+import {variationIds} from './dist/particles/generator.js';
+import {particleLessons,usages} from './dist/particles/data.js';
 import {readFileSync} from 'node:fs';
 import {createVocabulary} from './dist/vocabulary/ui.js';
 import {vocabularyForms,studyWord,courseVocabulary,filterVocabulary,isVocabularyInReview} from './dist/vocabulary/model.js';
 import {createReading,hasReading} from './dist/reading/ui.js';
 import {shortReadings} from './dist/reading/data.js';
-import {scenes as phrasebookScenes} from './dist/phrasebook/data.js';
+import {scenes as phrasebookScenes,slots} from './dist/phrasebook/data.js';
 import {findPatterns,patternMatches} from './dist/grammar/search.js';
 import {acceptedScenarioAnswers,scenarioAnswerMarkup,recordScenarioAnswer,cleanCourseProgress,canFinishCourse,finishScenarioPractice} from './dist/scenarios/model.js';
 import {scenarioTeaching,scenarioGrammarLinks,scenarioCourseList,scenarioNotice} from './dist/scenarios/ui.js';
@@ -342,7 +343,7 @@ const fullBackup=run(`JSON.stringify({...defaults(),saved:vocabIds,mastered:voca
   cards:Object.fromEntries(vocabIds.map(id=>[id,{due:2500000000000,interval:365,reps:20}]))},null,2)`);
 assert.ok(Buffer.byteLength(fullBackup)<5000000);
 context.vocabBackup=fullBackup;
-const restored=run('validate(JSON.parse(vocabBackup))');
+const restored=run('decodeProgress(vocabBackup)');
 assert.equal(restored.saved.length,7811);
 assert.equal(restored.mastered.length,7811);
 assert.equal(Object.keys(restored.cards).length,7811);
@@ -359,3 +360,109 @@ for(const [reading,expected] of Object.entries({
   const word=gradedWords.find(w=>w.reading===reading&&w.types.includes('verb'));
   assert.deepEqual(vocabularyForms(word),expected.split(' '));
 }
+
+// Isolate each startup and simulate storage failures without using a learner's browser.
+function progressSession(raw,failRead=false){
+  let writes=0,full=false;
+  const storage={
+    getItem(){if(failRead)throw Error('storage denied');return raw;},
+    setItem(key,value){assert.equal(key,'hiyori-v1');if(full)throw Error('quota');writes++;raw=value;}
+  };
+  const handlers={};
+  const isolated=vm.createContext({...context,localStorage:storage,window:{scrollTo(){}},
+    document:{...context.document,addEventListener:(k,f)=>{handlers[k]??=f;}}});
+  vm.runInContext(code,isolated);
+  return {eval:s=>vm.runInContext(s,isolated),raw:()=>raw,writes:()=>writes,
+    full:v=>{full=v;},click:dataset=>handlers.click({target:{closest:()=>({dataset})}})};
+}
+const legacy={version:1,progress:{meet:{step:1,complete:false}},cards:{neko:{due:123,interval:7,reps:3}},saved:['neko'],goal:5};
+const legacyJSON=JSON.stringify(legacy);
+for(const raw of ['', '{broken',JSON.stringify({...legacy,version:2}),JSON.stringify({...legacy,cards:[]})]){
+  const s=progressSession(raw);
+  assert.equal(s.eval("startLesson('meet');save()"),false,'unreadable progress must not be replaced');
+  assert.equal(s.writes(),0);assert.equal(s.raw(),raw);
+  assert.match(node('#app').innerHTML,/下載原始資料/);
+  if(raw.includes('"version":2'))assert.match(node('#app').innerHTML,/進度版本不相容/);
+}
+const oldExport=progressSession(legacyJSON);
+assert.equal(oldExport.eval('state.goal'),5);
+assert.equal(oldExport.eval('save()'),true);
+assert.deepEqual(JSON.parse(oldExport.raw()).cards,legacy.cards);
+assert.deepEqual(JSON.parse(oldExport.raw()).saved,legacy.saved);
+for(const extra of [{futureProgress:{level:1}},{lastLesson:{}},{goal:99},{saved:['unrecognized']},{progress:{retired:{step:2}}},{grammar:{lessons:{unknown:{attempts:1}}}}]){
+  const raw=JSON.stringify({...legacy,...extra});
+  const session=progressSession(raw);
+  assert.equal(session.eval('save()'),false);assert.equal(session.raw(),raw);
+  assert.throws(()=>session.eval('decodeProgress(localStorage.getItem("hiyori-v1"))'));
+}
+const denied=progressSession(null,true);
+assert.equal(denied.eval('save()'),false);assert.equal(denied.writes(),0);
+const firstVisit=progressSession(null);
+assert.equal(firstVisit.eval('save()'),true);
+for(const malformed of [{progress:[]},{cards:'oops'},{saved:[42]},{mastered:{}},{writing:[]},{kana:null},
+  {grammar:{skills:[]}},{particles:{lessons:false}},{phrasebook:{saved:{}}},{activity:[]},
+  {progress:{meet:{step:7}}},{cards:{neko:{due:'1',interval:1}}},{grammar:{skills:{topic:null}}}]){
+  assert.throws(()=>firstVisit.eval('validate('+JSON.stringify({...legacy,...malformed})+')'));
+}
+const quota=progressSession(legacyJSON);
+quota.full(true);
+quota.eval('pendingImport=validate({...defaults(),goal:15});confirmImport()');
+assert.equal(quota.eval('state.goal'),5);assert.equal(quota.eval('pendingImport.goal'),15);
+quota.click({save:'neko'});assert.equal(quota.eval("state.saved.includes('neko')"),true);
+quota.click({fsave:'shop-bag'});assert.equal(quota.eval('state.phrasebook.saved.length'),0);
+assert.equal(quota.raw(),legacyJSON);assert.equal(quota.writes(),0);
+quota.full(false);quota.eval('confirmImport()');
+assert.equal(quota.eval('state.goal'),15);assert.equal(JSON.parse(quota.raw()).goal,15);
+assert.equal(quota.eval('pendingImport'),null);
+const recovered=progressSession('{broken');
+node('#replace-invalid').checked=false;
+recovered.eval('pendingImport=defaults();confirmImport()');
+assert.equal(recovered.raw(),'{broken');
+node('#replace-invalid').checked=true;
+recovered.full(true);recovered.eval('confirmImport()');
+assert.equal(recovered.raw(),'{broken');assert.equal(recovered.eval('storageIssue'),'invalid');
+recovered.full(false);recovered.eval('confirmImport()');
+assert.equal(JSON.parse(recovered.raw()).version,1);assert.equal(recovered.eval('storageIssue'),'');
+const rewind=progressSession(legacyJSON);
+rewind.eval("startLesson('meet');moveStep(2);moveStep(3);moveStep(1)");
+const resume=progressSession(rewind.raw());
+resume.eval("startLesson('meet')");
+assert.equal(resume.eval('step'),1);
+assert.equal(resume.eval('state.progress.meet.maxStep'),3);
+assert.doesNotMatch(node('#app').innerHTML,/data-step="3"[^>]*disabled/);
+assert.match(node('#app').innerHTML,/data-step="4"[^>]*disabled/);
+assert.deepEqual(JSON.parse(resume.raw()).cards,legacy.cards);
+assert.equal(resume.eval("validate({...state,progress:{'scene-museum':{step:1,maxStep:4}}}).progress['scene-museum'].maxStep"),3);
+console.log('PASS: protected startup, strict backup checks, failed import retry, favorites, legacy cards and scenario resume.');
+
+// Exercise the same decoder used by startup and file import with all current content IDs.
+const comprehensive=JSON.parse(fullBackup);
+const lessonRecords=list=>Object.fromEntries(list.map(l=>[l.id,{complete:true,best:l.questions.length,attempts:4}]));
+const skillRecords=map=>Object.fromEntries(Object.keys(map).map(id=>[id,{attempts:6,correct:5,streak:2,needsReview:true,due:2222222222222}]));
+for(const word of allWords)comprehensive.cards[word.id]??={due:2300000000000,interval:14,reps:9};
+comprehensive.progress=Object.fromEntries(lessons.map(l=>[l.id,{step:4,complete:true,best:l.questions.length,attempts:2}]));
+comprehensive.grammar={lessons:lessonRecords(grammarLessons),skills:skillRecords(grammarSkills)};
+comprehensive.particles={lessons:lessonRecords(particleLessons),skills:skillRecords(usages),recentVariations:variationIds().slice(-120)};
+comprehensive.phrasebook.saved=phrasebookScenes.map(s=>s.id);
+comprehensive.phrasebook.recent=comprehensive.phrasebook.saved.slice(-12);
+for(const scene of phrasebookScenes){
+  if(scene.slots.length)comprehensive.phrasebook.selections[scene.id]=Object.fromEntries(scene.slots.map(key=>[key,slots[key].options[0].id]));
+}
+for(const char of kanaRows.flat().filter(k=>k?.group==='basic').flatMap(k=>[k.h,k.k])){
+  comprehensive.writing[char]={trace:7,free:3,lastAt:'2026-10-01'};
+}
+comprehensive.lastWriting={h:'あ',k:'シ'};
+comprehensive.activity={'2026-10-01':12};
+comprehensive.kana={'hあ':true,'kう':true};
+const allRecords=JSON.stringify(comprehensive,null,2);
+assert.ok(Buffer.byteLength(allRecords)<5000000);
+const upgrade=progressSession(allRecords);
+assert.equal(upgrade.raw(),allRecords);
+assert.equal(upgrade.eval('storageMessage()'),'');
+assert.deepEqual(JSON.parse(upgrade.eval('JSON.stringify(state)')),comprehensive);
+assert.equal(upgrade.eval('state.goal=15;save()'),true);
+assert.deepEqual(JSON.parse(upgrade.raw()),{...comprehensive,goal:15});
+const fullImport=progressSession(legacyJSON);
+fullImport.eval('pendingImport=decodeProgress('+JSON.stringify(allRecords)+');confirmImport()');
+assert.deepEqual(JSON.parse(fullImport.raw()),comprehensive);
+console.log('PASS: all-section import, startup and single preference edit.',Buffer.byteLength(allRecords),'bytes,',Object.keys(comprehensive.cards).length,'separate schedules.');
