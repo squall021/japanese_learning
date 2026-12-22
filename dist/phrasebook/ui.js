@@ -57,14 +57,14 @@ export function createPhrasebook(api){
  }
  function detail(){
   const s=resolveScene(selected(),selection),cat=categories.find(c=>c.id===s.category);
-  return `<button class="back" data-faction="back">← 回日常會話</button><div class="f-detail-heading"><div><span class="eyebrow">${cat.name}</span><h1 id="f-title" tabindex="-1">${esc(s.title)}</h1><p>${esc(s.description)}</p></div>${saveButton(s)}</div>
+  return `<button class="back" data-faction="back">← 回${api.fromPocket?.()?'旅行小抄':'日常會話'}</button><div class="f-detail-heading"><div><span class="eyebrow">${cat.name}</span><h1 id="f-title" tabindex="-1">${esc(s.title)}</h1><p>${esc(s.description)}</p></div>${saveButton(s)}</div>
    ${slotPanel(s,selection)}
    ${s.note?`<p class="f-context-note">${esc(s.note)}</p>`:''}${s.replyPractice?'<button class="secondary f-reply-jump" data-faction="go-reply">直接練這個情境的接話 ↓</button>':''}
    <div class="f-dialogue-toolbar">${roleTabs()}<div class="f-speed" role="group" aria-label="會話播放速度">${[[1,'一般'],[.65,'慢速']].map(([value,label])=>`<button data-frate="${value}" aria-pressed="${rate===value}">${label}</button>`).join('')}</div><button class="secondary" data-faction="translation">${showChinese?'隱藏中文':'顯示中文'}</button></div>
    <div class="fr-detail-action"><button class="secondary" data-faction="rehearse">逐句角色演練 ↗</button><span>先看提示、試著開口，再展開日文對照。</span></div><div class="f-play-row"><button class="primary" data-faction="play">${role==='all'?'播放整段對話':role==='you'?'播放我方句子':'播放對方句子'}</button><button class="secondary" data-faction="stop">停止播放</button></div>
    <section class="f-dialogue" aria-label="情境對話">${s.lines.map((l,i)=>role==='all'||l.role===role?`<article class="f-line f-line-${l.role}"><span class="f-speaker">${roleLabel(l.role)}</span><p class="f-jp" lang="ja">${text(l.jp)}</p>${showChinese?`<p class="f-zh">${esc(l.zh)}</p>`:''}${lineActions(i)}</article>`:'').join('')}</section>
    ${replyPractice(s)}<section class="f-alternatives"><div class="f-result-heading"><h2>換個需求，也可以這樣說</h2></div>${s.alternatives.map((l,i)=>role==='all'||l.role===role?`<article class="f-alternative"><span class="f-speaker">${roleLabel(l.role)} · ${esc(l.label)}</span><p class="f-jp" lang="ja">${text(l.jp)}</p>${showChinese?`<p class="f-zh">${esc(l.zh)}</p>`:''}${lineActions(i,'alt')}</article>`:'').join('')||'<p class="muted">這個情境的替代說法放在「我想說」，可切換角色查看。</p>'}</section>
-   <div class="f-detail-end"><p>需要時，再回來找這一句。</p><button class="secondary" data-faction="back">← 回日常會話</button></div>`;
+   <div class="f-detail-end"><p>需要時，再回來找這一句。</p><button class="secondary" data-faction="back">← 回${api.fromPocket?.()?'旅行小抄':'日常會話'}</button></div>`;
  }
  function lineFor(value){
   if(!current)return null;
@@ -85,6 +85,15 @@ export function createPhrasebook(api){
  function pocketLine(value){const [id,index]=value.split(':'),i=Number(index);if(!book().saved.includes(id)||!Number.isInteger(i)||i<0)return null;const scene=scenes.find(s=>s.id===id);return scene?resolveScene(scene,book().selections?.[id]||{}).lines[i]||null:null;}
  function startRehearsal(ids,title){const next=createRehearsal(ids,title);if(!next)return;api.stopSpeech();api.navigate();rehearsal=next;revealed=false;pocketOpen=false;rememberScene(book(),ids[0]);api.changed();refresh('#fr-title',true);}
  return {
+  has:id=>scenes.some(s=>s.id===id),
+  snapshot:()=>({category,scope,query,replyOnly,routesOpen}),
+  restore(data){
+   if(!data)return;
+   category=categories.some(c=>c.id===data.category)?data.category:'all';
+   scope=['all','saved','recent'].includes(data.scope)?data.scope:'all';
+   query=typeof data.query==='string'?data.query:'';
+   replyOnly=data.replyOnly===true;routesOpen=data.routesOpen===true;
+  },
   reset(){current=null;category='all';scope='all';query='';role='all';selection={};replyOnly=false;replyChoice=null;showPrompt=false;pocketOpen=false;rehearsal=null;revealed=false;routesOpen=false;},
   renderPage(){return `<div class="phrasebook">${rehearsal?rehearsalView(rehearsal,book(),{revealed,showChinese,rate}):pocketOpen?pocket():current?detail():overview()}</div>`;},
   input(target){
@@ -101,9 +110,9 @@ export function createPhrasebook(api){
    return true;
   },
   change(target){const key=target.dataset?.fslot;if(!key)return false;const scene=rehearsal&&!rehearsal.finished?rehearsalTurn(rehearsal,book()).scene:current?selected():null;if(scene&&setSceneSelection(book(),scene.id,key,target.value)){if(current===scene.id)selection={...book().selections[scene.id]};revealed=false;api.stopSpeech();api.changed();refresh(`[data-fslot="${key}"]`);}return true;},
-  handle(button){
+  handle(button,replay=false){
    const d=button.dataset;
-   if(d.fopen){const s=scenes.find(s=>s.id===d.fopen);if(!s)return true;api.stopSpeech();api.navigate();current=s.id;selection={...(book().selections?.[s.id]||{})};replyChoice=null;showPrompt=false;pocketOpen=false;rehearsal=null;if(replyOnly&&s.replyPractice)role='all';rememberScene(book(),s.id);api.changed();refresh('#f-title',true);if(replyOnly&&s.replyPractice){document.querySelector('#f-replies-title')?.focus({preventScroll:true});document.querySelector('.f-replies')?.scrollIntoView({block:'start'});}return true;}
+   if(d.fopen){const s=scenes.find(s=>s.id===d.fopen);if(!s)return true;api.stopSpeech();api.navigate(s.id);current=s.id;selection={...(book().selections?.[s.id]||{})};replyChoice=null;showPrompt=false;pocketOpen=false;rehearsal=null;if(replyOnly&&s.replyPractice)role='all';if(!replay){rememberScene(book(),s.id);api.changed();}refresh('#f-title',true);if(replyOnly&&s.replyPractice){document.querySelector('#f-replies-title')?.focus({preventScroll:true});document.querySelector('.f-replies')?.scrollIntoView({block:'start'});}return true;}
    if(d.froute){const route=rehearsalRoutes.find(r=>r.id===d.froute);if(route){current=null;startRehearsal(route.sceneIds,route.title);}return true;}
    if(d.fpocketSound||d.fpocketCard){const line=pocketLine(d.fpocketSound||d.fpocketCard);if(line){if(d.fpocketSound)api.speak(plainJapanese(line.jp),button,{rate});else largeCard(line);}return true;}
    if(d.freply){const p=current?selected().replyPractice:null;if(p?.options.some(o=>o.id===d.freply)){api.stopSpeech();replyChoice=d.freply;showPrompt=true;refresh('#f-reply-result');document.querySelector('#f-reply-result')?.scrollIntoView({block:'nearest'});}return true;}
@@ -143,7 +152,7 @@ export function createPhrasebook(api){
     }else refresh('#f-title',true);
    }
    if(d.faction==='switch-category')focusSection('#f-categories');
-   if(d.faction==='pocket'){current=null;pocketOpen=true;rehearsal=null;refresh('#f-title',true);}
+   if(d.faction==='pocket'){api.navigate('pocket');current=null;pocketOpen=true;rehearsal=null;refresh('#f-title',true);}
    if(d.faction==='routes'){routesOpen=!routesOpen;refresh(routesOpen?'#fr-routes-title':'[data-faction="routes"]');if(routesOpen)document.querySelector('.fr-route-section')?.scrollIntoView({block:'start'});}
    if(['pocket-html','pocket-text'].includes(d.faction)&&book().saved.length)api.download(d.faction==='pocket-html'?pocketHtml(book()):pocketText(book()),d.faction==='pocket-html'?'html':'txt');
    if(d.faction==='rehearse'&&current)startRehearsal([current],selected().title);

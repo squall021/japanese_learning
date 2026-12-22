@@ -63,12 +63,13 @@ export function createParticles(api){
     view='question';refresh();window.scrollTo(0,0);
   }
   return {
+    has:id=>particleLessons.some(item=>item.id===id),
     reset(){view='overview';lessonId=null;session=null;},
     renderPage(){return `<div class="particles">${view==='overview'?overview():view==='study'?study():view==='question'?questionPage():result()}</div>`;},
     handle(b){
       const d=b.dataset;
       if(d.pvariation){if(d.pvariation!=='all'&&!particleLessons.some(l=>l.id===d.pvariation))return true;api.stopSpeech();start('variation',d.pvariation);return true;}
-      if(d.plesson){const l=particleLessons.find(l=>l.id===d.plesson);if(!l)return true;api.navigate();lessonId=l.id;view='study';session=null;refresh();window.scrollTo(0,0);return true;}
+      if(d.plesson){const l=particleLessons.find(l=>l.id===d.plesson);if(!l)return true;api.navigate(l.id);lessonId=l.id;view='study';session=null;refresh();window.scrollTo(0,0);return true;}
       if(d.psound){api.speak(d.psound,b);return true;}
       if(d.pexample){const [id,i]=d.pexample.split(':'),l=particleLessons.find(l=>l.id===id),e=l?.examples[Number(i)];if(e)api.detail(`<span class="eyebrow">本句的助詞關係</span><div class="p-sentence" lang="ja">${particleText(e.sentence)}</div><p>${e.zh}</p><div class="p-relation">${esc(e.relation)}</div><p>${e.note}</p><p class="muted small">${l.caution}</p>`);return true;}
       if(d.panswer!==undefined){

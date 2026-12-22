@@ -6,8 +6,13 @@
 
 ## 已建立的儲存點
 
+v1.28.0 驗證期間僅建立本機標籤。需要比對 v1.27.1 時，在儲存庫執行 `git archive --format=zip --output=../hiyori-1271-check.zip checkpoint-20261222-1948-before-v1.28.0`，請選擇未使用的檔名。解壓縮後可在獨立目錄執行 `npm test`。Git 標籤只保存網站程式，請另行匯出瀏覽器的學習進度。回復遠端網站需使用已推送的標籤，並另外取得發布授權。
+
 | 標籤 | 用途 |
 | --- | --- |
+| v1.28.0 | [續學、返回與版本化資源](RELEASE-v1.28.0.md)，本機驗證版。 |
+| checkpoint-20261222-1948-before-v1.28.0 | v1.27.1 本機還原點，提交 `5ebd4d7`。保留舊版固定資源網址。 |
+| v1.27.1 | [進度保護與操作穩定性](RELEASE-v1.27.1.md)，與上述還原點相同。 |
 | checkpoint-20261222-0000-before-v1.27.1 | 本機修正前的 v1.27.0，提交 `2415217`。切回前請先匯出進度。舊版寫入時不保留選填的 `maxStep`，且沒有本次異常資料保護。 |
 | v1.27.0 | [N5～N1 分級單字](RELEASE-v1.27.0.md) |
 | checkpoint-20261215-1932-before-jlpt | 分級單字前的 v1.26.1，提交 3ee6df6。回復前請先匯出新版進度，舊版不識別新增的分級詞卡與熟悉度。 |
@@ -125,7 +130,7 @@ git pull --ff-only origin main
 git fetch origin --tags
 git tag -a checkpoint-before-restore-YYYYMMDD-HHMM -m "Checkpoint before restore"
 git push origin checkpoint-before-restore-YYYYMMDD-HHMM
-git restore --source v1.0.0-github --staged --worktree -- dist package.json verify.mjs verify-handwriting.mjs verify-particles.mjs verify-variations.mjs verify-grammar.mjs verify-verbs.mjs verify-te.mjs verify-rules.mjs verify-bridge.mjs verify-scenarios.mjs verify-foundations.mjs verify-connections.mjs verify-phrasebook.mjs verify-rehearsal.mjs
+git restore --source v1.0.0-github --staged --worktree -- dist package.json server.mjs scripts/package-site.mjs scripts/verify-navigation.mjs scripts/verify-cache.mjs verify-site.mjs verify.mjs verify-handwriting.mjs verify-particles.mjs verify-variations.mjs verify-grammar.mjs verify-verbs.mjs verify-te.mjs verify-rules.mjs verify-bridge.mjs verify-scenarios.mjs verify-foundations.mjs verify-connections.mjs verify-phrasebook.mjs verify-rehearsal.mjs
 node --check dist/app.js
 node --check dist/data.js
 node verify.mjs

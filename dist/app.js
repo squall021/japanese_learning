@@ -1,3 +1,4 @@
+import {createNavigation} from './navigation.js';
 import {lessons,allWords,kanaRows,comboRows} from './data.js';
 import {guidePaths,learningGuide,homeGuide,hasLearningHistory} from './guide.js';
 import {emptyPhrasebook,cleanPhrasebook} from './phrasebook/model.js';
@@ -161,6 +162,25 @@ let page='today',lesson=null,step=0,question=0,answer=null,quizDone=false,transl
 let selectedAnswer=null,questionScores=[],scenarioPoint=0,scenarioToken=0,scenarioReturn=null;
 let guidePath='beginner';
 let toastTimer;
+let newVersion=false;
+async function checkForUpdate(){
+  const current=$('meta[name="hiyori-revision"]')?.content;
+  if(!current||newVersion||document.visibilityState!=='visible')return;
+  try{
+    const response=await fetch('./version.json',{cache:'no-store'});
+    if(!response.ok)return;
+    const {revision}=await response.json();
+    if(typeof revision!=='string'||!/^[a-f0-9]{20}$/.test(revision)||revision===current)return;
+    newVersion=true;
+    const notice=$('#version-notice');
+    if(notice){
+      notice.hidden=false;
+      if(notice.getBoundingClientRect().bottom<0)toast('有新版本可用，完成練習後可到頁首查看。');
+    }
+  }catch{/* Keep the current session usable during a temporary network outage. */}
+}
+document.addEventListener('visibilitychange',checkForUpdate);
+window.addEventListener?.('pageshow',checkForUpdate);
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),4500);}
 const dueIds=()=>Object.keys(state.cards).filter(id=>state.cards[id].due<=Date.now());
 const ruby=(jp,read)=>read&&read!==jp?`<ruby lang="ja">${esc(jp)}<rt>${esc(read)}</rt></ruby>`:`<span lang="ja">${esc(jp)}</span>`;
@@ -189,9 +209,24 @@ const navigation = [
 const pageNames = new Map(navigation.map(([id, , label]) => [id, label]));
 pageNames.set('guide', '使用指南');
 const sitePages = new Set(pageNames.keys());
-function route(hash){
-  if(!window.history||window.location?.hash===hash)return;
-  window.history.pushState(null,'',hash);
+const historyNav=createNavigation(window,document,()=>({
+  page,guidePath,
+  filters:page==='grammar'?grammarUI.snapshot():page==='phrasebook'?phrasebookUI.snapshot():page==='vocab'?vocabularyUI.snapshot():null
+}));
+function openSection(section,id){
+  if(id)historyNav.visit('#'+section+'/'+id,true);
+  else if(page!==section)historyNav.visit('#'+section);
+  const from=historyNav.entry().from;
+  const application=window.history?lessons.find(l=>from?.hash==='#course/'+l.id):lesson;
+  scenarioReturn=section==='grammar'&&application?.kind==='application'?application.id:null;
+  stopSpeech();$('#detail').close();
+  page=section;lesson=null;review=null;
+}
+function contextBack(){
+  const from=historyNav.entry().from;
+  if(!from||from.page===page||!pageNames.has(from.page)||scenarioReturn)return '';
+  const name=from.search?'搜尋結果':from.hash.startsWith('#course/')?'情境課程':pageNames.get(from.page);
+  return `<button class="back context-back" data-context-back>← 回到${name}</button>`;
 }
 function focusMain(){
   const target=$('#main-content h1')||$('#main-content');
@@ -206,31 +241,60 @@ function focusSelector(element){
   const [name,value]=entry;
   return '[data-'+name.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+value+'"]';
 }
-function nav(p,track=true,articleId=''){
+function nav(p,track=true,articleId='',view=null,fromReview=false){
+  if(track)historyNav.visit('#'+p+(articleId?'/'+articleId:''),!!articleId||fromReview);
   scenarioReturn=null;grammarUI.reset();particleUI.reset();phrasebookUI.reset();stopSpeech();$('#detail').close();
   page=p;lesson=null;review=null;
   if(p==='reading')readingUI.reset(articleId);
-  if(track)route('#'+p+(articleId?'/'+articleId:''));
+  if(view?.page===p){
+    if(p==='grammar')grammarUI.restore(view.filters);
+    if(p==='phrasebook')phrasebookUI.restore(view.filters);
+    if(p==='vocab')vocabularyUI.restore(view.filters);
+  }
   render();window.scrollTo(0,0);focusMain();
 }
 function restoreRoute(){
   const hash=window.location?.hash?.slice(1)||'today';
-  if(hash.startsWith('course/')&&lessons.some(l=>l.id===hash.slice(7))){
-    startLesson(hash.slice(7),false);
-    return;
-  }
-  if(hash.startsWith('reading/')){
-    const articleId=hash.slice(8);
-    nav('reading',false,hasReading(articleId)?articleId:'');
-    return;
-  }
+  const [section,id]=hash.split('/');
+  const view=historyNav.entry().view;
   const anchorPage=new Map([['main-content',page],['pre-intermediate-grammar','grammar'],['scenario-application','courses']]).get(hash);
   if(anchorPage){
     if(page!==anchorPage||!$('#main-content'))nav(anchorPage,false);
-    document.getElementById?.(hash)?.scrollIntoView?.();
+    if(view)historyNav.restore(view);
+    else document.getElementById?.(hash)?.scrollIntoView?.();
     return;
   }
-  nav(sitePages.has(hash)?hash:'today',false);
+  if(view?.guidePath&&guidePaths.some(p=>p.id===view.guidePath))guidePath=view.guidePath;
+  const ui={grammar:grammarUI,particles:particleUI,phrasebook:phrasebookUI,vocab:vocabularyUI};
+  if(section==='course'&&lessons.some(l=>l.id===id)&&hash==='course/'+id){
+    startLesson(id,false);
+  }else if(hash==='phrasebook/pocket'){
+    phrasebookUI.reset();
+    phrasebookUI.handle({dataset:{faction:'pocket'}},true);
+  }else if(section==='reading'&&hasReading(id)&&hash==='reading/'+id){
+    nav('reading',false,id);
+  }else if(id&&ui[section]?.has?.(id)&&hash===section+'/'+id){
+    ui[section].reset();
+    const field={grammar:'glesson',particles:'plesson',phrasebook:'fopen'}[section];
+    ui[section].handle({dataset:{[field]:id}},true);
+  }else{
+    const destination=section==='course'?'courses':sitePages.has(section)?section:'today';
+    if(hash!==destination)window.history?.replaceState(null,'','#'+destination);
+    nav(destination,false,'',view);
+  }
+  historyNav.restore(view);
+}
+function handleReturn(b){
+  const d=b.dataset;
+  if(d.contextBack!==undefined||b.matches?.('.sc-return'))return historyNav.back();
+  const section=d.gaction==='overview'?'grammar':d.paction==='overview'?'particles':
+    d.faction==='back'?'phrasebook':b.matches?.('.back[data-nav]')?d.nav:null;
+  if(!section||!window.history)return false;
+  if(historyNav.back(section))return true;
+  if(!window.location.hash.includes('/'))return false;
+  window.history.replaceState(null,'','#'+section);
+  nav(section,false);
+  return true;
 }
 function refreshScenarioTeaching(selector){
   const body=$('.lesson-body');
@@ -241,8 +305,8 @@ function refreshScenarioTeaching(selector){
 function render(){
   const focus=focusSelector(document.activeElement);
   const removedFilterItem=document.activeElement?.matches?.('[data-vocab-save],[data-vocab-known]');
-  const due=dueIds().length;
-  const navItems=navigation.map(([id,i,label])=>`<a href="#${id}" data-nav="${id}" ${page===id?'aria-current="page"':''} class="nav-item ${page===id?'active':''}">${icon(i)}<span>${label}</span>${id==='review'&&due?`<b aria-label="${due} 張待複習詞卡">${due}</b>`:''}</a>`).join('');
+  const due=dueIds().length+dueGrammarSkills(state.grammar).length+dueParticleUsages(state.particles).length;
+  const navItems=navigation.map(([id,i,label])=>`<a href="#${id}" data-nav="${id}" ${page===id?'aria-current="page"':''} class="nav-item ${page===id?'active':''}">${icon(i)}<span>${label}</span>${id==='review'&&due?`<b aria-label="${due} 項待複習">${due}</b>`:''}</a>`).join('');
   $('#app').innerHTML=`<a class="skip-link" data-skip-main href="#main-content">跳到主要內容</a>
     <aside class="sidebar">
       <a class="brand" href="#today" data-nav="today"><span class="brand-mark" aria-hidden="true">日</span><span>日和日語<small lang="en">Hiyori Japanese</small></span></a>
@@ -259,12 +323,18 @@ function render(){
         </div>
       </header>
       <main id="main-content" tabindex="-1">
+        <aside class="version-notice" id="version-notice" role="status" ${newVersion?'':'hidden'}>
+          <p>有新版本可用。請先完成目前練習，若有未保存的進度，請先匯出備份。</p>
+          <div class="button-row"><button class="secondary" data-action="export">匯出此分頁進度</button><button class="secondary" data-action="reload">載入新版</button></div>
+        </aside>
         <aside id="storage-conflict" class="storage-conflict" role="alert" ${storageMessage()?'':'hidden'}>${storageMessage()?storageActions():''}</aside>
-        ${page==='today'?home():page==='guide'?learningGuide(guidePath):page==='kana'?kanaPage():page==='vocab'?vocabularyUI.renderPage():page==='particles'?particleUI.renderPage():page==='grammar'?(scenarioReturn?`<button class="secondary sc-return" data-start="${scenarioReturn}">← 回到情境課程（未完成的題組會重新開始）</button>`:'')+grammarUI.renderPage():page==='courses'?(lesson?lessonPage():courses()):page==='phrasebook'?phrasebookUI.renderPage():page==='review'?reviewPage():page==='reading'?readingUI.renderPage():mine()}
+        ${contextBack()}${page==='today'?home():page==='guide'?learningGuide(guidePath):page==='kana'?kanaPage():page==='vocab'?vocabularyUI.renderPage():page==='particles'?particleUI.renderPage():page==='grammar'?(scenarioReturn?`<button class="secondary sc-return" data-start="${scenarioReturn}">← 回到情境課程（未完成的題組會重新開始）</button>`:'')+grammarUI.renderPage():page==='courses'?(lesson?lessonPage():courses()):page==='phrasebook'?phrasebookUI.renderPage():page==='review'?reviewPage():page==='reading'?readingUI.renderPage():mine()}
       </main>
       <footer><span>日和日語</span><span>語音由裝置合成提供</span></footer>
     </div>`;
   syncFurigana();
+  historyNav.arrangeReturns();
+  historyNav.revealSection();
   if(focus&&!document.activeElement?.closest?.('#detail')){
     const target=document.querySelector(focus);
     if(target)target.focus({preventScroll:true});
@@ -283,14 +353,15 @@ function home(){
   const done=lessons.filter(item=>state.progress[item.id]?.complete).length;
   const due=dueIds().length,grammarDue=dueGrammarSkills(state.grammar).length,particlesDue=dueParticleUsages(state.particles).length;
   const known=Object.keys(state.kana).length,n=state.activity[today()]||0;
+  const resume=p&&!p.complete?stepNames(l)[p.step]:'';
   return `<div class="home-heading"><h1>今日學習</h1><a class="secondary" href="#reading" data-nav="reading">生活短讀 ↗</a></div>
     <section class="hero home-hero" aria-labelledby="home-lesson-title">
       <div class="hero-content">
-        <span class="home-status">${!returning?'開始學日文':p?.complete?'回看情境課':p?'接續上次進度':'推薦情境課'}</span>
+        <span class="home-status">${!returning?'開始學日文':p?.complete?'回看情境課':p?`接續第 ${p.step+1} 步 · ${resume}`:'推薦情境課'}</span>
         <h2 id="home-lesson-title">${l.title}</h2>
         <p>${l.desc} <span class="home-duration">約 ${l.time} 分鐘</span></p>
         <div class="hero-actions">
-          <button class="primary" data-start="${l.id}">${!returning?'直接學第一句':p?.complete?'回看這堂課':p?'繼續學習':done?'開始下一課':'開始第一課'} ${icon('arrow')}</button>
+          <button class="primary" data-start="${l.id}">${!returning?'直接學第一句':p?.complete?'回看這堂課':p?(p.step===3?'重新開始本課練習':'繼續學習'):done?'開始下一課':'開始第一課'} ${icon('arrow')}</button>
           ${returning?(due?`<button class="secondary" data-action="start-review-quick">複習 ${Math.min(due,5)} 張詞卡</button>`:'<button class="secondary" data-nav="review">查看今日複習</button>'):'<button class="secondary" data-nav="kana">從五十音開始</button>'}
         </div>
         ${returning&&(due||grammarDue||particlesDue)?`<div class="home-review-links" aria-label="今日待複習">
@@ -304,13 +375,14 @@ function home(){
       <div class="home-daily-line"><h2 id="home-daily-title">今天的一句日文</h2><span lang="ja">ありがとうございます。</span><span>謝謝你。</span></div>
       <button class="listen-label" data-action="speak" data-text="ありがとうございます。">${icon('sound')} 聽發音</button>
     </section>
-    <div class="stats"><div>${icon('book')}<span><small>已完成情境課</small><strong>${done}<em> / ${lessons.length} 課</em></strong></span></div><div>${icon('leaf')}<span><small>練習過的假名</small><strong>${known}<em> 個</em></strong></span></div><div>${icon('sun')}<span><small>累計學習日</small><strong>${Object.keys(state.activity).length}<em> 天</em></strong></span></div><div>${icon('check')}<span><small>今日作答</small><strong>${Math.min(n,state.goal)}<em> / ${state.goal} 次</em></strong></span></div></div>
+    <div class="stats"><div>${icon('book')}<span><small>已完成情境課</small><strong>${done}<em> / ${lessons.length} 課</em></strong></span></div><div>${icon('leaf')}<span><small>練習過的假名</small><strong>${known}<em> 個</em></strong></span></div><div>${icon('sun')}<span><small>累計學習日</small><strong>${Object.keys(state.activity).length}<em> 天</em></strong></span></div><div>${icon('check')}<span><small>今日練習活動</small><strong>${n}<em> / ${state.goal} 次</em></strong>${n>=state.goal?'<span class="goal-met">已達標</span>':''}</span></div></div>
     ${homeGuide(state)}
     <div class="home-grid home-explore"><div><div class="section-title"><h2>學習專區</h2></div><div class="quick-grid"><button class="quick-card" data-nav="review"><span class="tile-icon sage">${icon('repeat')}</span><h3>讓學過的，留在記憶裡</h3><p>${due?`今天有 ${due} 個詞語等你複習。`:'完成課程，把新詞語加入複習。'}</p><span class="text-link">${due?'開始複習':'看看複習卡'} ${icon('arrow')}</span></button><button class="quick-card" data-nav="kana"><span class="tile-icon sand kana-icon" lang="ja" aria-hidden="true">あ</span><h3>和五十音再熟悉一點</h3><p>聽一聽、點一點，從聲音認識日文。</p><span class="text-link">練習五十音 ${icon('arrow')}</span></button></div><button class="p-home-link" data-nav="particles"><span><strong>讓助詞，連起句子的意思</strong><small>在生活情境中比較地點、方式、接收對象與時間期限。</small></span><span aria-hidden="true">↗</span></button><button class="p-home-link g-home-link" data-nav="grammar"><span><strong>把詞語，組成你想說的話</strong><small>跟著圖解練習基本句型，再用日文描述經驗、給建議和說明條件。</small></span><span aria-hidden="true">↗</span></button><button class="p-home-link f-home-link" data-nav="phrasebook"><span><strong>需要的時候，有一句日文陪你</strong><small>十類日常會話，找商品、問轉乘、寄件、連網與遺失求助。可聽音、逐句演練、放大出示，或下載收藏小抄。</small></span><span aria-hidden="true">↗</span></button><div class="section-title lower"><h2>把日文帶進生活</h2><button class="text-link" data-nav="courses">所有課程 ${icon('arrow')}</button></div><div class="mini-courses">${lessons.slice(1,3).map(l=>`<button class="mini-course" data-start="${l.id}"><span class="tile-icon ${l.color}">${icon(l.icon)}</span><span><small>${l.category}</small><h3>${l.short}</h3><p>初級 · ${l.time} 分鐘</p></span>${icon('arrow')}</button>`).join('')}</div></div></div>`;
 }
 function courses(){return heading('情境課程','從問候、車站轉乘到旅館寄放行李。選一個情境，把學過的文法說出來。')+'<div class="course-reading-link"><a class="secondary" href="#reading" data-nav="reading">練習閱讀生活通知 ↗</a></div>'+scenarioCourseList(lessons,state.progress,icon);}
-function startLesson(id,track=true){const chosen=lessons.find(l=>l.id===id);if(!chosen)return;stopSpeech();$('#detail').close();page='courses';lesson=chosen;scenarioReturn=null;scenarioPoint=0;scenarioToken=0;selectedAnswer=null;questionScores=[];state.lastLesson=id;state.progress[id]??={step:0,complete:false};step=state.progress[id].step;question=0;answer=null;quizDone=false;selectedWords=new Set(lesson.words.map(w=>w.id));if(track){save();route('#course/'+id);}render();window.scrollTo(0,0);focusMain();}
-function lessonPage(){const names=[lesson.notice?'看公告與對話':'聽一聽','認識單字','看懂句型','換你試試','今天學會了'];return `<button class="back" data-nav="courses">← 所有情境課</button><div class="lesson-heading"><div><p class="eyebrow">第 ${String(lessons.indexOf(lesson)+1).padStart(2,'0')} 課 · ${lesson.category}</p><h1>${lesson.title}</h1></div><span class="pill">${icon('clock')} 約 ${lesson.time} 分鐘</span></div><div class="steps" role="group" aria-label="課程步驟">${names.map((n,i)=>`<button data-step="${i}" class="${step===i?'current':i<step?'past':''}" ${step===i?'aria-current="step"':''} ${i>unlockedStep()?'disabled':''}><span aria-hidden="true">${i+1}</span>${n}</button>`).join('')}</div><section class="lesson-body" tabindex="-1">${step===0?dialoguePage():step===1?wordsPage():step===2?grammarPage():step===3?practicePage():finishPage()}</section><div class="lesson-controls">${step>0?'<button class="secondary" data-action="prev">← 上一步</button>':'<span></span>'}${step<3?'<button class="primary" data-action="next">下一步 '+icon('arrow')+'</button>':''}</div>`;}
+function startLesson(id,track=true){const chosen=lessons.find(l=>l.id===id);if(!chosen)return;if(track)historyNav.visit('#course/'+id,true);stopSpeech();$('#detail').close();page='courses';lesson=chosen;scenarioReturn=null;scenarioPoint=0;scenarioToken=0;selectedAnswer=null;questionScores=[];if(track){state.lastLesson=id;state.progress[id]??={step:0,complete:false};}step=state.progress[id]?.step??0;question=0;answer=null;quizDone=false;selectedWords=new Set(lesson.words.map(w=>w.id));if(track)save();render();window.scrollTo(0,0);focusMain();}
+const stepNames=l=>[l.notice?'看公告與對話':'聽一聽','認識單字','看懂句型','換你試試','今天學會了'];
+function lessonPage(){const names=stepNames(lesson);return `<button class="back" data-nav="courses">← 所有情境課</button><div class="lesson-heading"><div><p class="eyebrow">第 ${String(lessons.indexOf(lesson)+1).padStart(2,'0')} 課 · ${lesson.category}</p><h1>${lesson.title}</h1></div><span class="pill">${icon('clock')} 約 ${lesson.time} 分鐘</span></div><div class="steps" role="group" aria-label="課程步驟">${names.map((n,i)=>`<button data-step="${i}" class="${step===i?'current':i<step?'past':''}" ${step===i?'aria-current="step"':''} ${i>unlockedStep()?'disabled':''}><span aria-hidden="true">${i+1}</span>${n}</button>`).join('')}</div><section class="lesson-body" tabindex="-1">${step===0?dialoguePage():step===1?wordsPage():step===2?grammarPage():step===3?practicePage():finishPage()}</section><div class="lesson-controls">${step>0?'<button class="secondary" data-action="prev">← 上一步</button>':'<span></span>'}${step<3?'<button class="primary" data-action="next">下一步 '+icon('arrow')+'</button>':''}</div>`;}
 function scenarioSpeaking(prompt){
   if(!prompt)return '';
   return `<section class="sc-notice sc-speaking" aria-labelledby="sc-speaking-title">
@@ -410,8 +482,32 @@ function startReview(limit){
   window.scrollTo(0,0);
   focusMain();
 }
-function reviewPage(){if(!review){const count=dueIds().length,total=Object.keys(state.cards).length;return `${heading('每日複習','先回想，再翻開答案。依照你的記憶狀況，安排下一次相遇。')}<div class="review-start"><span class="review-illustration">${icon('repeat')}</span><h2>${count?`今天有 ${count} 個詞語等著你。`:total?'今天的複習已經完成。':'讓學過的詞語，在這裡相遇。'}</h2><p>${count?'每次最多練習 10 張卡片，慢慢來就好。':total?'下次到期時，它們會再次出現。也可以繼續學習新的課程。':'完成一個情境課程，就能把重點加入複習。'}</p>${count?`<button class="primary" data-action="start-review">開始複習 ${icon('arrow')}</button>`:'<button class="primary" data-nav="courses">去學一課 '+icon('arrow')+'</button>'}<small>複習庫共有 ${total} 個詞語</small></div>`;}if(!review.queue.length)return `<div class="empty review-start"><span class="success-mark">${icon('check')}</span><h1>今天又更熟悉一點了。</h1><p>這一組完成了 ${review.count} 次回想。${storageMessage()?'複習排程暫留在此分頁，請先匯出備份。':'已依照你的作答安排下一次複習。'}</p><button class="primary" data-nav="review">返回複習總覽</button></div>`;const w=studyWord(review.queue[0]);return `<div class="review-top"><button class="back" data-nav="review">← 稍後繼續</button><span>剩餘 ${review.queue.length} 張 · 已回想 ${review.count} 次</span></div><div class="flashcard"><span class="eyebrow">${lessons.find(l=>l.id===w.lesson)?.short||w.levels[0]+' 參考'}</span><h1>${flipped?ruby(w.jp,w.reading):esc(w.jp)}</h1>${playButton(w.reading)}${flipped?`<h2 tabindex="-1">${esc(w.zh)}</h2>${vocabularyUI.studyExample(w)}<p class="muted">這個詞，你記得多清楚？</p><div class="rating"><button data-rate="again">還不熟<small>稍後再練</small></button><button data-rate="hard">想了一下<small>較快再見</small></button><button data-rate="good">記得<small>延長間隔</small></button></div>`:'<p class="muted">先想一想，它是什麼意思？</p><button class="primary" data-action="flip">顯示答案</button>'}</div>`;}
-function mine(){refreshVoices();return `${heading('我的學習','收藏喜歡的詞語，也把學習方式調整成適合自己的樣子。')}<section class="lg-returning" aria-label="使用指南"><div><strong>找到適合你的學習起點</strong><p>依程度與目標，看看怎麼安排學習。</p></div><button class="secondary" data-nav="guide">打開使用指南 ↗</button></section><div class="settings-grid"><section class="panel"><h2>學習偏好</h2><label class="setting-row">每日作答目標<select id="goal">${[5,10,15].map(n=>`<option value="${n}" ${state.goal===n?'selected':''}>${n} 次</option>`).join('')}</select></label><label class="setting-row">合成語音速度<select id="rate">${[[.65,'慢速'],[.85,'稍慢'],[1,'自然']].map(([v,n])=>`<option value="${v}" ${state.rate===v?'selected':''}>${n}</option>`).join('')}</select></label><label class="setting-row">日文聲音<select id="voice"><option value="">自動選擇</option>${voices.map(v=>`<option value="${esc(v.voiceURI)}" ${state.voice===v.voiceURI?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label><p class="small muted">${voices.length?`已找到 ${voices.length} 個日文合成聲音。`:'目前裝置未提供日文聲音，請安裝系統日文語音或換用其他瀏覽器。'}聲音選項由你的裝置提供。</p><button class="secondary" data-action="speak" data-text="こんにちは。今日も一緒に日本語を勉強しましょう。">${icon('sound')} 試聽聲音</button></section><section class="panel"><h2>學習進度與備份</h2><p>進度保存在目前的瀏覽器。更換裝置或清除瀏覽資料前，可以先匯出備份。</p><div class="backup-status">${storageMessage()?'目前無法保存，請匯出備份':'瀏覽器儲存可用'}</div><div class="button-row"><button class="secondary" data-action="export">匯出進度</button><button class="secondary" data-action="import">匯入進度</button><input type="file" id="import-file" accept="application/json,.json" hidden></div><p class="small muted">匯入前會顯示內容供你確認，並提供現有進度備份。</p></section></div><div class="section-title lower"><h2 id="favorites-title" tabindex="-1">我的收藏 <span class="count">${state.saved.length}</span></h2></div>${state.saved.length?`<div class="word-grid">${state.saved.map(id=>{const w=studyWord(id);return `<div class="word-card"><button class="word-main" data-word="${id}">${ruby(w.jp,w.reading)}<small>${esc(w.zh)}</small></button>${playButton(w.reading)}<button class="save-word saved" data-save="${id}" aria-label="取消收藏${w.jp}">${icon('star')}</button></div>`;}).join('')}</div>`:'<div class="empty small-empty"><span class="tile-icon sand">'+icon('star')+'</span><h3>把喜歡的詞語，留在這裡。</h3><p>在課程的單字卡上點擊星星，就能隨時回來查看。</p><button class="text-link" data-nav="courses">探索情境課程 '+icon('arrow')+'</button></div>'}`;}
+function otherReviews(){
+  const grammar=dueGrammarSkills(state.grammar).length;
+  const particles=dueParticleUsages(state.particles).length;
+  function item(title,count,unit,action,section,iconName){
+    return `<section class="review-option">
+      <div class="review-label">${icon(iconName)}<h2>${title}</h2></div>
+      <p>${count?`有 <strong>${count}</strong> 個${unit}待複習`:`目前沒有待複習的${unit}`}</p>
+      ${count?`<button class="secondary" data-action="${action}">複習${title} ${icon('arrow')}</button>`:`<button class="text-link" data-nav="${section}">前往${title}專區 →</button>`}
+    </section>`;
+  }
+  return `<div class="review-options">${item('文法',grammar,'概念','home-grammar-review','grammar','book')}${item('助詞',particles,'用法','home-particle-review','particles','leaf')}</div>`;
+}
+function reviewPage(){
+  if(!review){
+    const count=dueIds().length,total=Object.keys(state.cards).length;
+    return `${heading('每日複習','先回想詞語，再用句子練習文法和助詞。各區依自己的進度安排複習。')}
+      <section class="review-words">
+        <div><div class="review-label">${icon('repeat')}<h2>詞語卡</h2></div>
+        <p>${count?`今天有 <strong>${count}</strong> 張詞卡待複習`:total?'今天的詞卡已複習完畢。':'從單字或情境課程加入第一張詞卡。'}</p>
+        ${total?`<small>複習庫共有 ${total} 張詞卡${count?' · 每次最多 10 張':''}</small>`:''}</div>
+        ${count?`<button class="primary" data-action="start-review">開始複習 ${icon('arrow')}</button>`:'<button class="secondary" data-nav="courses">去學一課 '+icon('arrow')+'</button>'}
+      </section>${otherReviews()}`;
+  }
+  if(!review.queue.length)return `<div class="empty review-start"><span class="success-mark">${icon('check')}</span><h1>今天又更熟悉一點了。</h1><p>這一組完成了 ${review.count} 次回想。${storageMessage()?'複習排程暫留在此分頁，請先匯出備份。':'已依照你的作答安排下一次複習。'}</p><button class="primary" data-nav="review">返回複習總覽</button></div>${otherReviews()}`;
+  const w=studyWord(review.queue[0]);return `<div class="review-top"><button class="back" data-nav="review">← 稍後繼續</button><span>剩餘 ${review.queue.length} 張 · 已回想 ${review.count} 次</span></div><div class="flashcard"><span class="eyebrow">${lessons.find(l=>l.id===w.lesson)?.short||w.levels[0]+' 參考'}</span><h1>${flipped?ruby(w.jp,w.reading):esc(w.jp)}</h1>${playButton(w.reading)}${flipped?`<h2 tabindex="-1">${esc(w.zh)}</h2>${vocabularyUI.studyExample(w)}<p class="muted">這個詞，你記得多清楚？</p><div class="rating"><button data-rate="again">還不熟<small>稍後再練</small></button><button data-rate="hard">想了一下<small>較快再見</small></button><button data-rate="good">記得<small>延長間隔</small></button></div>`:'<p class="muted">先想一想，它是什麼意思？</p><button class="primary" data-action="flip">顯示答案</button>'}</div>`;}
+function mine(){refreshVoices();return `${heading('我的學習','收藏喜歡的詞語，也把學習方式調整成適合自己的樣子。')}<section class="lg-returning" aria-label="使用指南"><div><strong>找到適合你的學習起點</strong><p>依程度與目標，看看怎麼安排學習。</p></div><button class="secondary" data-nav="guide">打開使用指南 ↗</button></section><div class="settings-grid"><section class="panel"><h2>學習偏好</h2><label class="setting-row">每日練習活動目標<select id="goal">${[5,10,15].map(n=>`<option value="${n}" ${state.goal===n?'selected':''}>${n} 次</option>`).join('')}</select></label><p class="activity-hint">每次答題、詞卡自評、手寫完成與情境結課各計一次。生活短讀自測不計入。</p><label class="setting-row">合成語音速度<select id="rate">${[[.65,'慢速'],[.85,'稍慢'],[1,'自然']].map(([v,n])=>`<option value="${v}" ${state.rate===v?'selected':''}>${n}</option>`).join('')}</select></label><label class="setting-row">日文聲音<select id="voice"><option value="">自動選擇</option>${voices.map(v=>`<option value="${esc(v.voiceURI)}" ${state.voice===v.voiceURI?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label><p class="small muted">${voices.length?`已找到 ${voices.length} 個日文合成聲音。`:'目前裝置未提供日文聲音，請安裝系統日文語音或換用其他瀏覽器。'}聲音選項由你的裝置提供。</p><button class="secondary" data-action="speak" data-text="こんにちは。今日も一緒に日本語を勉強しましょう。">${icon('sound')} 試聽聲音</button></section><section class="panel"><h2>學習進度與備份</h2><p>進度保存在目前的瀏覽器。更換裝置或清除瀏覽資料前，可以先匯出備份。</p><div class="backup-status">${storageMessage()?'目前無法保存，請匯出備份':'瀏覽器儲存可用'}</div><div class="button-row"><button class="secondary" data-action="export">匯出進度</button><button class="secondary" data-action="import">匯入進度</button><input type="file" id="import-file" accept="application/json,.json" hidden></div><p class="small muted">匯入前會顯示內容供你確認，並提供現有進度備份。</p></section></div><div class="section-title lower"><h2 id="favorites-title" tabindex="-1">我的收藏 <span class="count">${state.saved.length}</span></h2></div>${state.saved.length?`<div class="word-grid">${state.saved.map(id=>{const w=studyWord(id);return `<div class="word-card"><button class="word-main" data-word="${id}">${ruby(w.jp,w.reading)}<small>${esc(w.zh)}</small></button>${playButton(w.reading)}<button class="save-word saved" data-save="${id}" aria-label="取消收藏${w.jp}">${icon('star')}</button></div>`;}).join('')}</div>`:'<div class="empty small-empty"><span class="tile-icon sand">'+icon('star')+'</span><h3>把喜歡的詞語，留在這裡。</h3><p>在課程的單字卡上點擊星星，就能隨時回來查看。</p><button class="text-link" data-nav="courses">探索情境課程 '+icon('arrow')+'</button></div>'}`;}
 function unlockedStep(){
   const p=state.progress[lesson.id];
   return p?.complete?4:Math.max(step,p?.maxStep||0,p?.attempts?3:0);
@@ -421,7 +517,8 @@ function moveStep(n){
   stopSpeech();
   const reached=unlockedStep();
   step=Math.max(0,Math.min(4,n));
-  const progress=state.progress[lesson.id]={...state.progress[lesson.id],step};
+  state.lastLesson=lesson.id;
+  const progress=state.progress[lesson.id]={complete:false,...state.progress[lesson.id],step};
   if(reached>step)progress.maxStep=reached;
   else delete progress.maxStep;
   save();render();window.scrollTo(0,0);
@@ -470,7 +567,9 @@ function confirmImport(){
 }
 function downloadPhrasebook(content,format){if(!['html','txt'].includes(format))return;const url=URL.createObjectURL(new Blob([content],{type:format==='html'?'text/html;charset=utf-8':'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=`hiyori-travel-phrases.${format}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function exportProgress(raw=false){if(raw&&storageIssue!=='invalid')return;const url=URL.createObjectURL(new Blob([raw?storageSnapshot:JSON.stringify(state,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`hiyori-${raw?'original':'progress'}-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-document.addEventListener('click',e=>{const b=e.target.closest('button,a[data-nav],a[data-skip-main],a[data-reading-open]');if(!b||b.disabled)return;if(b.matches?.('a')&&(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey))return;if(b.dataset.skipMain!==undefined){e.preventDefault();$('#main-content')?.focus();$('#main-content')?.scrollIntoView();return;}if(b.dataset.scpoint!==undefined){const i=Number(b.dataset.scpoint);if(lesson?.kind==='application'&&step===2&&Number.isInteger(i)&&lesson.points[i]){stopSpeech();scenarioPoint=i;scenarioToken=0;refreshScenarioTeaching('[data-scpoint="'+i+'"]');}return;}if(b.dataset.sctoken!==undefined){const i=Number(b.dataset.sctoken);if(lesson?.kind==='application'&&step===2&&Number.isInteger(i)&&lesson.points[scenarioPoint].parts[i]){scenarioToken=i;refreshScenarioTeaching('[data-sctoken="'+i+'"]');}return;}if(b.dataset.guidePath!==undefined){const id=b.dataset.guidePath;if(guidePaths.some(p=>p.id===id)){guidePath=id;if(page!=='guide')nav('guide');else{stopSpeech();render();}$('#lg-route-title')?.focus({preventScroll:true});$('#lg-route')?.scrollIntoView({block:'start',behavior:'auto'});}return;}if(b.dataset.readingOpen){e.preventDefault();if(hasReading(b.dataset.readingOpen))nav('reading',true,b.dataset.readingOpen);return;}if(page==='reading'&&readingUI.handle(b))return;if(page==='vocab'&&vocabularyUI.handle(b))return;if(phrasebookUI.handle(b))return;if(grammarUI.handle(b))return;if(particleUI.handle(b))return;if(b.dataset.nav){e.preventDefault();nav(b.dataset.nav);return;}if(b.dataset.writing){startWriting(b.dataset.writing);return;}if(b.dataset.start){startLesson(b.dataset.start);return;}if(b.dataset.word){showWord(b.dataset.word);return;}if(b.dataset.save){
+document.addEventListener('click',e=>{const b=e.target.closest('button,a[data-nav],a[data-skip-main],a[data-reading-open]');if(!b||b.disabled)return;if(b.matches?.('a')&&(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey))return;historyNav.source(b);
+if(handleReturn(b)){e.preventDefault?.();return;}
+if(b.dataset.skipMain!==undefined){e.preventDefault();$('#main-content')?.focus();$('#main-content')?.scrollIntoView();return;}if(b.dataset.scpoint!==undefined){const i=Number(b.dataset.scpoint);if(lesson?.kind==='application'&&step===2&&Number.isInteger(i)&&lesson.points[i]){stopSpeech();scenarioPoint=i;scenarioToken=0;refreshScenarioTeaching('[data-scpoint="'+i+'"]');}return;}if(b.dataset.sctoken!==undefined){const i=Number(b.dataset.sctoken);if(lesson?.kind==='application'&&step===2&&Number.isInteger(i)&&lesson.points[scenarioPoint].parts[i]){scenarioToken=i;refreshScenarioTeaching('[data-sctoken="'+i+'"]');}return;}if(b.dataset.guidePath!==undefined){const id=b.dataset.guidePath;if(guidePaths.some(p=>p.id===id)){guidePath=id;if(page!=='guide')nav('guide');else{stopSpeech();render();}$('#lg-route-title')?.focus({preventScroll:true});$('#lg-route')?.scrollIntoView({block:'start',behavior:'auto'});}return;}if(b.dataset.readingOpen){e.preventDefault();if(hasReading(b.dataset.readingOpen))nav('reading',true,b.dataset.readingOpen);return;}if(page==='reading'&&readingUI.handle(b))return;if(page==='vocab'&&vocabularyUI.handle(b))return;if(phrasebookUI.handle(b))return;if(grammarUI.handle(b))return;if(particleUI.handle(b))return;if(b.dataset.nav){e.preventDefault();nav(b.dataset.nav);return;}if(b.dataset.writing){startWriting(b.dataset.writing);return;}if(b.dataset.start){startLesson(b.dataset.start);return;}if(b.dataset.word){showWord(b.dataset.word);return;}if(b.dataset.save){
   const id=b.dataset.save,remove=state.saved.includes(id);
   const next={...state,saved:remove?state.saved.filter(x=>x!==id):[...state.saved,id]};
   if(!save(next))return;
@@ -478,7 +577,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,a[data-na
   if($('#detail').open){showWord(id);$('#detail [data-save]')?.focus();}
   toast(remove?'已取消收藏':'已加入收藏');
   return;
-}if(b.dataset.token!==undefined){const [jp,r,tag,ex]=lesson.sentence[+b.dataset.token];detail(`<span class="eyebrow">${tag}</span><h2 class="detail-word">${ruby(jp,r)}</h2><p>${ex}</p>${playButton(jp==='は'?'わ':jp==='を'?'お':r||jp)}${({'は':'wa','を':'wo','の':'no','も':'mo','が':'ga','と':'to','で':'ni-de','へ':'ni-he'}[jp])?`<p><button class="primary" data-plesson="${{'は':'wa','を':'wo','の':'no','も':'mo','が':'ga','と':'to','で':'ni-de','へ':'ni-he'}[jp]}">進入「${jp}」的助詞小課 →</button></p>`:jp==='に'?'<p class="small muted">「に」有多種用途，請依本句解說判斷。入門比較課：</p><div class="button-row"><button class="secondary" data-plesson="ni-de">存在位置與動作場所</button><button class="secondary" data-plesson="ni-he">移動的目的地與方向</button></div>':''}`);return;}if(b.dataset.step!==undefined){moveStep(+b.dataset.step);return;}if(b.dataset.answer!==undefined){checkAnswer(b.dataset.answer);return;}if(b.dataset.kanaType){kanaType=b.dataset.kanaType;render();return;}if(b.dataset.kanaGroup){kanaGroup=b.dataset.kanaGroup;render();return;}if(b.dataset.kana){showKana(b.dataset.kana);return;}if(b.dataset.kanaQuiz!==undefined){startKanaQuiz(+b.dataset.kanaQuiz);return;}if(b.dataset.kanaAnswer){if(!kanaQuiz||kanaQuiz.answered||!voices.length)return;kanaQuiz.answered=true;kanaQuiz.correct=b.dataset.kanaAnswer===kanaQuiz.questions[kanaQuiz.index].target.h;if(kanaQuiz.correct){kanaQuiz.score++;state.kana[kanaType+b.dataset.kanaAnswer]=true;}activity();renderKanaQuiz();return;}if(b.dataset.rate){if(!review?.queue.length||!flipped)return;const id=review.queue.shift(),c=state.cards[id],r=b.dataset.rate;if(r==='again'){c.interval=0;c.due=Date.now()+60000;review.queue.push(id);}else{c.interval=r==='hard'?Math.max(1,Math.round(c.interval*1.2)):Math.min(365,Math.max(1,Math.round(c.interval*2.4)));c.due=Date.now()+c.interval*86400000;}c.reps++;review.count++;flipped=false;activity();render();focusMain();window.scrollTo(0,0);return;}switch(b.dataset.action){case'speak':speak(b.dataset.text,b);break;case'close':$('#detail').close();stopSpeech();break;case'translation':translate=!translate;render();break;case'breakdown':breakdown=!breakdown;render();break;case'next':moveStep(step+1);break;case'prev':moveStep(step-1);break;case'next-question':if(answer===null||quizDone||!lesson||step!==3)break;if(question===lesson.questions.length-1){if(questionScores.length!==lesson.questions.length||Array.from({length:lesson.questions.length},(_,i)=>typeof questionScores[i]==='boolean').some(v=>!v))break;quizDone=true;finishScenarioPractice(lesson,state.progress[lesson.id],questionScores.filter(Boolean).length);save();}else{question++;answer=null;selectedAnswer=null;}render();window.scrollTo(0,0);($('.exercise')||$('.lesson-body'))?.focus({preventScroll:true});break;case'next-kana':kanaQuiz.index++;kanaQuiz.answered=false;renderKanaQuiz();break;case'complete':if(!lesson||step!==4||!canFinishCourse(lesson,state.progress[lesson.id]))break;for(const id of selectedWords){if(!isVocabularyInReview(id,state.cards))state.cards[id]={due:Date.now(),interval:0,reps:0};}state.progress[lesson.id]={...state.progress[lesson.id],step:4,complete:true};const next=lessons[lessons.indexOf(lesson)+1];if(next)state.lastLesson=next.id;const saved=activity();nav('today');if(saved)toast(selectedWords.size?'已完成課程，選定的詞語已加入複習。':'已完成課程。');break;case'start-review':startReview(10);break;case'start-review-quick':startReview(5);break;case'home-grammar-review':nav('grammar');grammarUI.handle({dataset:{gaction:'review'}});break;case'home-particle-review':nav('particles');particleUI.handle({dataset:{paction:'review'}});break;case'flip':flipped=true;render();$('.flashcard h2')?.focus();break;case'export':exportProgress();break;case'export-raw':exportProgress(true);break;case'reload':if(window.confirm('重新載入會捨棄此分頁尚未保存的變更，確定已備份並重新載入？'))window.location.reload();break;case'import':if(page!=='mine')nav('mine');$('#import-file').click();break;case'confirm-import':confirmImport();break;}});
+}if(b.dataset.token!==undefined){const [jp,r,tag,ex]=lesson.sentence[+b.dataset.token];detail(`<span class="eyebrow">${tag}</span><h2 class="detail-word">${ruby(jp,r)}</h2><p>${ex}</p>${playButton(jp==='は'?'わ':jp==='を'?'お':r||jp)}${({'は':'wa','を':'wo','の':'no','も':'mo','が':'ga','と':'to','で':'ni-de','へ':'ni-he'}[jp])?`<p><button class="primary" data-plesson="${{'は':'wa','を':'wo','の':'no','も':'mo','が':'ga','と':'to','で':'ni-de','へ':'ni-he'}[jp]}">進入「${jp}」的助詞小課 →</button></p>`:jp==='に'?'<p class="small muted">「に」有多種用途，請依本句解說判斷。入門比較課：</p><div class="button-row"><button class="secondary" data-plesson="ni-de">存在位置與動作場所</button><button class="secondary" data-plesson="ni-he">移動的目的地與方向</button></div>':''}`);return;}if(b.dataset.step!==undefined){moveStep(+b.dataset.step);return;}if(b.dataset.answer!==undefined){checkAnswer(b.dataset.answer);return;}if(b.dataset.kanaType){kanaType=b.dataset.kanaType;render();return;}if(b.dataset.kanaGroup){kanaGroup=b.dataset.kanaGroup;render();return;}if(b.dataset.kana){showKana(b.dataset.kana);return;}if(b.dataset.kanaQuiz!==undefined){startKanaQuiz(+b.dataset.kanaQuiz);return;}if(b.dataset.kanaAnswer){if(!kanaQuiz||kanaQuiz.answered||!voices.length)return;kanaQuiz.answered=true;kanaQuiz.correct=b.dataset.kanaAnswer===kanaQuiz.questions[kanaQuiz.index].target.h;if(kanaQuiz.correct){kanaQuiz.score++;state.kana[kanaType+b.dataset.kanaAnswer]=true;}activity();renderKanaQuiz();return;}if(b.dataset.rate){if(!review?.queue.length||!flipped)return;const id=review.queue.shift(),c=state.cards[id],r=b.dataset.rate;if(r==='again'){c.interval=0;c.due=Date.now()+60000;review.queue.push(id);}else{c.interval=r==='hard'?Math.max(1,Math.round(c.interval*1.2)):Math.min(365,Math.max(1,Math.round(c.interval*2.4)));c.due=Date.now()+c.interval*86400000;}c.reps++;review.count++;flipped=false;activity();render();focusMain();window.scrollTo(0,0);return;}switch(b.dataset.action){case'speak':speak(b.dataset.text,b);break;case'close':$('#detail').close();stopSpeech();break;case'translation':translate=!translate;render();break;case'breakdown':breakdown=!breakdown;render();break;case'next':moveStep(step+1);break;case'prev':moveStep(step-1);break;case'next-question':if(answer===null||quizDone||!lesson||step!==3)break;if(question===lesson.questions.length-1){if(questionScores.length!==lesson.questions.length||Array.from({length:lesson.questions.length},(_,i)=>typeof questionScores[i]==='boolean').some(v=>!v))break;quizDone=true;finishScenarioPractice(lesson,state.progress[lesson.id],questionScores.filter(Boolean).length);save();}else{question++;answer=null;selectedAnswer=null;}render();window.scrollTo(0,0);($('.exercise')||$('.lesson-body'))?.focus({preventScroll:true});break;case'next-kana':kanaQuiz.index++;kanaQuiz.answered=false;renderKanaQuiz();break;case'complete':if(!lesson||step!==4||!canFinishCourse(lesson,state.progress[lesson.id]))break;for(const id of selectedWords){if(!isVocabularyInReview(id,state.cards))state.cards[id]={due:Date.now(),interval:0,reps:0};}state.progress[lesson.id]={...state.progress[lesson.id],step:4,complete:true};const next=lessons[lessons.indexOf(lesson)+1];if(next)state.lastLesson=next.id;const saved=activity();nav('today');if(saved)toast(selectedWords.size?'已完成課程，選定的詞語已加入複習。':'已完成課程。');break;case'start-review':startReview(10);break;case'start-review-quick':startReview(5);break;case'home-grammar-review':nav('grammar',true,'',null,page==='review');grammarUI.handle({dataset:{gaction:'review'}});break;case'home-particle-review':nav('particles',true,'',null,page==='review');particleUI.handle({dataset:{paction:'review'}});break;case'flip':flipped=true;render();$('.flashcard h2')?.focus();break;case'export':exportProgress();break;case'export-raw':exportProgress(true);break;case'reload':if(window.confirm('重新載入會捨棄此分頁尚未保存的變更，確定已備份並重新載入？'))window.location.reload();break;case'import':if(page!=='mine')nav('mine');$('#import-file').click();break;case'confirm-import':confirmImport();break;}});
 document.addEventListener('submit',e=>{if(e.target.id==='answer-form'){e.preventDefault();checkAnswer($('#answer-input').value);}});
 function handleSearchInput(target){
   if(page==='vocab'&&vocabularyUI.input(target))return;
@@ -527,9 +626,9 @@ document.addEventListener('click',e=>{
   const word=e.target.closest('.reading');
   if(word&&!word.closest('button, a, summary'))word.classList.toggle('revealed');
 });
-const phrasebookUI=createPhrasebook({getState:()=>state.phrasebook,render,changed:save,speak,stopSpeech,detail,download:downloadPhrasebook,navigate:()=>{scenarioReturn=null;stopSpeech();$('#detail').close();if(page!=='phrasebook')route('#phrasebook');page='phrasebook';lesson=null;review=null;}});
-const particleUI=createParticles({storageMessage,getProgress:()=>state.particles,render,changed:count=>count?activity():save(),speak,stopSpeech,detail,navigate:()=>{stopSpeech();$('#detail').close();if(page!=='particles')route('#particles');page='particles';lesson=null;review=null;}});
-const grammarUI=createGrammar({storageMessage,getProgress:()=>state.grammar,render,changed:count=>count?activity():save(),speak,stopSpeech,navigate:()=>{if(lesson?.kind==='application')scenarioReturn=lesson.id;else if(page!=='grammar')scenarioReturn=null;stopSpeech();$('#detail').close();if(page!=='grammar')route('#grammar');page='grammar';lesson=null;review=null;}});
+const phrasebookUI=createPhrasebook({getState:()=>state.phrasebook,render,changed:save,speak,stopSpeech,detail,download:downloadPhrasebook,navigate:id=>openSection('phrasebook',id),fromPocket:()=>historyNav.entry().from?.hash==='#phrasebook/pocket'});
+const particleUI=createParticles({storageMessage,getProgress:()=>state.particles,render,changed:count=>count?activity():save(),speak,stopSpeech,detail,navigate:id=>openSection('particles',id)});
+const grammarUI=createGrammar({storageMessage,getProgress:()=>state.grammar,render,changed:count=>count?activity():save(),speak,stopSpeech,navigate:id=>openSection('grammar',id)});
 const readingUI=createReading();
 const vocabularyUI=createVocabulary({render,getCards:()=>state.cards,getState:()=>state,
   toggle(field,ids){

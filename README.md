@@ -2,7 +2,7 @@
 
 繁體中文的日文入門學習網站，原生 HTML/CSS/JavaScript，無框架與建置依賴。
 
-本版 **v1.27.1** 加強本機進度保護與匯入檢查，保留 141 個課程詞項、7,811 個 JLPT 分級詞項和既有複習排程。[版本紀錄](RELEASE-v1.27.1.md)
+本版 **v1.28.0** 改善續學、每日複習與返回位置。保留 141 個課程詞項、7,811 個 JLPT 分級詞項、進度格式與既有複習排程。[版本紀錄](RELEASE-v1.28.0.md)
 
 ## 網站與版本
 
@@ -11,7 +11,7 @@
 - 儲存點與回復方式：[RESTORE.md](RESTORE.md)
 - 原 Sites 部署資訊保留在 `.openai/hosting.json`，目前發布目標為 GitHub Pages。
 
-推送至 `main` 會由 GitHub Actions 自動檢查並發布 `dist/`。也可在 Actions 的 `Deploy Japanese Learning` 手動指定儲存點標籤，重新發布舊版。
+推送至 `main` 會由 GitHub Actions 檢查程式，從 `dist/` 產生有版本路徑的靜態網站後發布。也可在 Actions 的 `Deploy Japanese Learning` 手動指定儲存點標籤，重新發布舊版。
 
 搬移網址後，先在舊網站「我的學習」匯出進度，再於新網站匯入，才能帶入原本的本機學習紀錄。
 
@@ -21,9 +21,13 @@
 
 ## 啟動
 
-在此目錄執行 `node server.mjs`，瀏覽 http://127.0.0.1:5180 。靜態網站內容位於 `dist/`，可直接部署。
+使用 Node.js 24 或較新版本，在此目錄執行 `npm start`，瀏覽 http://127.0.0.1:5180 。預覽和 Pages 使用同一套資源版本規則。
 
-執行檢查：`npm run check` 與 `npm test`。不需要安裝 npm 套件。
+手動封裝可執行 `npm run package:site`。預設寫入 `artifacts/pages-<內容識別碼>/`，也可以用 `npm run package:site -- <空白目錄>` 指定新目錄。靜態主機要放整個輸出目錄的內容。直接上傳 `dist/` 會跳過快取修正。
+
+執行 `npm run check` 與 `npm test` 即可檢查語法、教材、儲存相容性和封裝，不需要安裝 npm 套件。
+
+額外的瀏覽器測試使用已安裝的 Playwright，可用 `HIYORI_PLAYWRIGHT` 和 `HIYORI_BROWSER` 指定模組與 Chromium 瀏覽器執行檔路徑。`npm run test:browser` 檢查導覽、返回和焦點。`node scripts/verify-cache.mjs <v1.27.1 的 dist 目錄> <新版封裝目錄>` 在同一個本機網址切換版本，檢查一般重新整理及進度。
 
 ## 功能
 
@@ -150,4 +154,4 @@
 
 文法應用 114 題為固定情境題（57 選答、41 輸入、16 聽力），每課六題。題目概念對應 `grammar.skills`，每門情境課在 `progress[id]` 另存 `best` 與 `attempts`，與文法成績分開。旅館課與第 20～24 課另有可展開示範的開口練習。
 
-`verify.mjs` 操作二十四課 129 題完整流程、重複提交、成績與返回教學。`verify-scenarios.mjs` 檢查 40 堂文法的題目覆蓋、61 組拆解、公告與中譯、替代答案、概念排程、完成防護及備份相容。`verify-grammar.mjs` 走完全部 49 課的 294 題，並驗證互動圖解、跨課連結、播放文字、概念複習與進度備份。
+`verify.mjs` 操作二十四課 129 題完整流程、重複提交、成績與返回教學。`verify-scenarios.mjs` 檢查 40 堂文法的題目覆蓋、61 組拆解、公告與中譯、替代答案、概念排程、完成防護及備份相容。`verify-grammar.mjs` 走完全部 52 課的 312 題，並驗證互動圖解、跨課連結、播放文字、概念複習與進度備份。

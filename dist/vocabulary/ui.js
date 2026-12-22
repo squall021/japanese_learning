@@ -59,7 +59,8 @@ export function createVocabulary(api){
     return {saved,known,added,status:known?'known':added?'learning':'new'};
   }
 
-  let page=0;
+  let page=0,restoring=null;
+  const openWords=()=>Array.from(document.querySelectorAll('[data-vocab-details][open]'),item=>item.dataset.vocabDetails);
   const active=(key,value)=>filters[key]===value;
   const filterButton=(key,value,label)=>`<button type="button" data-vocab-filter="${key}:${value}" aria-pressed="${active(key,value)}">${label}</button>`;
 
@@ -122,8 +123,17 @@ export function createVocabulary(api){
 
   return {
     studyExample,loadExamples,
+    snapshot:()=>({filters:{...filters},page,expanded:openWords(),more:!!document.querySelector('.vocab-more[open]')?.open}),
+    restore(data){
+      if(!data?.filters)return;
+      for(const key of Object.keys(initial))filters[key]=typeof data.filters[key]==='string'?data.filters[key]:initial[key];
+      page=Number.isSafeInteger(data.page)&&data.page>=0?data.page:0;
+      restoring=data;
+    },
     renderPage(){
-      const expanded=new Set(Array.from(document.querySelectorAll('[data-vocab-details][open]'),item=>item.dataset.vocabDetails));
+      const expanded=new Set(restoring?.expanded||openWords());
+      const more=restoring?.more??document.querySelectorAll('.vocab-more[open]').length;
+      restoring=null;
       const view=results(expanded);
       return `<div class="vocab">
         <div class="vocab-heading"><div><h1>單字</h1><p>搜尋、聽發音，把想記的詞加入複習。</p></div>
@@ -142,7 +152,7 @@ export function createVocabulary(api){
             ${filterButton('level','all','全部程度')}
             ${availableVocabLevels.filter(l=>filters.scope==='jlpt'||filterVocabulary({level:l}).length).map(level=>filterButton('level',level,level+(filters.scope==='jlpt'?' · '+levelCounts[level]:' 參考'))).join('')}
           </div></fieldset>
-          <details class="vocab-more" ${document.querySelectorAll('.vocab-more[open]').length||filters.status!=='all'||filters.type!=='all'?'open':''}>
+          <details class="vocab-more" ${more||filters.status!=='all'||filters.type!=='all'?'open':''}>
           <summary>詞性與學習狀態</summary>
           <fieldset><legend>詞性</legend><div class="vocab-chips">
             ${vocabTypes.map(([type,label])=>filterButton('type',type,label)).join('')}

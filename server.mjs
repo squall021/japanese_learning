@@ -1,6 +1,29 @@
 import http from 'node:http';
-import {readFile} from 'node:fs/promises';
-import {resolve,extname,sep} from 'node:path';
-const root=resolve('dist');
-http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost');const file=resolve(root,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));if(!file.startsWith(root+sep)){res.writeHead(403);res.end();return;}const body=await readFile(file);res.writeHead(200,{'Content-Type':({'.svg':'image/svg+xml','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8'})[extname(file)]||'application/octet-stream','Cache-Control':'no-cache'});res.end(body);}catch{res.writeHead(404);res.end('Not found');}}).listen(5180,'127.0.0.1',()=>console.log('Local: http://127.0.0.1:5180'));
+import {extname} from 'node:path';
+import {watch} from 'node:fs';
+import {prepareSite} from './scripts/package-site.mjs';
+
+const types={'.svg':'image/svg+xml','.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.md':'text/markdown'};
+let site=await prepareSite();
+let dirty=false;
+const server=http.createServer(async(req,res)=>{
+  try{
+    const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+    if(dirty&&(pathname==='/'||pathname==='/index.html'||pathname==='/version.json')){
+      dirty=false;
+      try{site=await prepareSite();}catch(error){dirty=true;throw error;}
+    }
+    const name=pathname==='/'?'index.html':pathname.slice(1);
+    const body=site.files.get(name);
+    if(!body){res.writeHead(404);res.end('Not found');return;}
+    res.writeHead(200,{'Content-Type':(types[extname(name)]||'application/octet-stream')+'; charset=utf-8','Cache-Control':'no-cache'});
+    res.end(body);
+  }catch{res.writeHead(500);res.end('Cannot load site');}
+});
+try{
+  const watcher=watch('dist',{recursive:true},()=>{dirty=true;});
+  watcher.on('error',()=>{dirty=true;watcher.close()});
+  server.on('close',()=>watcher.close());
+}catch{console.warn('Restart the preview server to load changed files.')}
+server.listen(Number(process.env.PORT??5180),'127.0.0.1',()=>console.log('Local: http://127.0.0.1:'+server.address().port));
 

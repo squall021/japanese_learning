@@ -32,6 +32,12 @@ jobs:
           node-version: '24'
       - name: Verify syntax and learning flows
         run: |
+          if [ -f scripts/package-site.mjs ]; then
+            npm run check
+            npm test
+            exit 0
+          fi
+          # Earlier restore tags have their own subset of the verification scripts.
           node --check dist/app.js
           node --check dist/data.js
           if [ -f dist/guide.js ]; then node --check dist/guide.js; fi
@@ -55,10 +61,17 @@ jobs:
           if [ -f verify-rehearsal.mjs ]; then node verify-rehearsal.mjs; fi
       - name: Record deployed source
         run: git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
+      - name: Prepare versioned assets or restore a legacy checkpoint
+        run: |
+          if [ -f scripts/package-site.mjs ]; then
+            node scripts/package-site.mjs "$RUNNER_TEMP/hiyori-pages"
+          else
+            cp -R dist "$RUNNER_TEMP/hiyori-pages"
+          fi
       - name: Upload website
         uses: actions/upload-pages-artifact@v5.0.0
         with:
-          path: dist
+          path: ${{ runner.temp }}/hiyori-pages
   deploy:
     needs: verify
     runs-on: ubuntu-latest

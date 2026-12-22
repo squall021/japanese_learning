@@ -117,6 +117,9 @@ export function createGrammar(api){
     api.changed(true);refresh('.g-feedback');document.querySelector('.g-feedback')?.scrollIntoView({block:'nearest',behavior:'auto'});
   }
   return {
+    has:id=>grammarLessons.some(item=>item.id===id),
+    snapshot:()=>({patternQuery}),
+    restore(data){if(typeof data?.patternQuery==='string')patternQuery=data.patternQuery;},
     reset(){view='overview';lessonId=null;session=null;exampleIndex=0;tokenIndex=0;guideWord='read';guideStep=0;guideIntent=null;guideVariant=null;},
     renderPage(){return `<div class="grammar">${view==='overview'?overview():view==='study'?study():view==='question'?questionPage():result()}</div>`;},
     input(target){
@@ -131,7 +134,7 @@ export function createGrammar(api){
         if(input){input.value='';updateSearch('');input.focus();}
         return true;
       }
-      if(d.glesson){if(!grammarLessons.some(l=>l.id===d.glesson))return true;api.navigate();lessonId=d.glesson;foundationCard=0;exampleIndex=0;tokenIndex=0;guideWord=guidePool(lesson().guide)[0].id;guideStep=0;guideIntent=null;guideVariant=null;session=null;view='study';refresh('#g-title',true);return true;}
+      if(d.glesson){if(!grammarLessons.some(l=>l.id===d.glesson))return true;api.navigate(d.glesson);lessonId=d.glesson;foundationCard=0;exampleIndex=0;tokenIndex=0;guideWord=guidePool(lesson().guide)[0].id;guideStep=0;guideIntent=null;guideVariant=null;session=null;view='study';refresh('#g-title',true);return true;}
       if(d.gfoundation!==undefined){if(view==='study'&&lesson().foundation){const n=Number(d.gfoundation);if(Number.isInteger(n)&&foundationDecks[lessonId].cards[n]){api.stopSpeech();foundationCard=n;refresh(`[data-gfoundation="${n}"]`);}}return true;}
       if(d.gintent){if(view==='study'&&Object.hasOwn(ruleModes,lesson().guide)&&guideStep===2&&Object.hasOwn(ruleModes,d.gintent)){api.stopSpeech();guideIntent=d.gintent;refresh(`[data-gintent="${guideIntent}"]`);}return true;}
       if(d.gbridge){if(view==='study'&&Object.hasOwn(bridgeModes,lesson().guide)&&guideStep===2&&bridgeModes[lesson().guide].variants.includes(d.gbridge)){api.stopSpeech();guideVariant=d.gbridge;refresh(`[data-gbridge="${guideVariant}"]`);}return true;}

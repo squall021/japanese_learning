@@ -61,5 +61,11 @@ const expectedTurns=route.sceneIds.reduce((n,id)=>n+scenes.find(s=>s.id===id).li
 for(let i=0;i<expectedTurns;i++)click({faction:'rehearsal-next'});
 assert.ok(page.includes('這一次，你把話接下去了'));assert.deepEqual(book.recent,[...route.sceneIds].reverse());
 click({faction:'rehearsal-exit'});assert.ok(page.includes('>日常會話</h1>'));
-ui.reset();const empty=emptyPhrasebook();const emptyUi=createPhrasebook({getState:()=>empty,render(){},stopSpeech(){}});emptyUi.handle({dataset:{faction:'pocket'}});assert.ok(emptyUi.renderPage().includes('先收藏幾個會用到的情境'));
+ui.reset();
+const empty=emptyPhrasebook();
+let destination;
+const emptyUi=createPhrasebook({getState:()=>empty,render(){},stopSpeech(){},navigate(id){destination=id;}});
+emptyUi.handle({dataset:{faction:'pocket'}});
+assert.equal(destination,'pocket');
+assert.ok(emptyUi.renderPage().includes('先收藏幾個會用到的情境'));
 console.log('PASS: all 60 single-scene rehearsals and six three-scene routes; backward/forward/finish guards, hidden Japanese, speed/card controls; selected-content persistence and old backups; portable offline HTML/TXT, favorites and visited-only route history without grading.');

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import {createNavigation} from './dist/navigation.js';
 import {cleanWritingProgress} from './dist/handwriting/model.js';
 import {emptyParticles,cleanParticles,shuffled,dueParticleUsages} from './dist/particles/model.js';
 import {createParticles} from './dist/particles/ui.js';
@@ -34,7 +35,7 @@ let writingOptions;
 const nodes=new Map();
 function node(s){if(!nodes.has(s))nodes.set(s,{focus(){},scrollIntoView(){},innerHTML:'',textContent:'',classList:{add(){},remove(){}},close(){this.open=false},showModal(){this.open=true},addEventListener(){}});return nodes.get(s);}
 globalThis.document={querySelector:node,querySelectorAll:()=>[]};globalThis.window={scrollTo(){}};
-const context={shuffled,particleText,plainJapanese,acceptedScenarioAnswers,scenarioAnswerMarkup,recordScenarioAnswer,cleanCourseProgress,canFinishCourse,finishScenarioPractice,scenarioTeaching,scenarioGrammarLinks,scenarioCourseList,scenarioNotice,emptyGrammar,cleanGrammar,createGrammar,emptyParticles,cleanParticles,createParticles,cleanWritingProgress,loadHandwritingFixture:async()=>({openHandwriting:options=>{writingOptions=options;}}),lessons,allWords,kanaRows,comboRows,console,Date,Math,JSON,Intl,Set,Blob,URL,setTimeout:()=>0,clearTimeout(){},window:{scrollTo(){}},localStorage:{getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v)},document:{body:{dataset:{}},querySelector:node,querySelectorAll:()=>[],addEventListener:(k,f)=>{events[k]??=f;}}};
+const context={createNavigation,shuffled,particleText,plainJapanese,acceptedScenarioAnswers,scenarioAnswerMarkup,recordScenarioAnswer,cleanCourseProgress,canFinishCourse,finishScenarioPractice,scenarioTeaching,scenarioGrammarLinks,scenarioCourseList,scenarioNotice,emptyGrammar,cleanGrammar,createGrammar,emptyParticles,cleanParticles,createParticles,cleanWritingProgress,loadHandwritingFixture:async()=>({openHandwriting:options=>{writingOptions=options;}}),lessons,allWords,kanaRows,comboRows,console,Date,Math,JSON,Intl,Set,Blob,URL,setTimeout:()=>0,clearTimeout(){},window:{scrollTo(){}},localStorage:{getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v)},document:{body:{dataset:{}},querySelector:node,querySelectorAll:()=>[],addEventListener:(k,f)=>{events[k]??=f;}}};
 vm.createContext(context);
 Object.assign(context,{studyWord,emptyPhrasebook,cleanPhrasebook,createPhrasebook,guidePaths,learningGuide,homeGuide,hasLearningHistory,dueGrammarSkills,dueParticleUsages,createReading,hasReading,createVocabulary,isVocabularyInReview});
 const code=readFileSync('dist/app.js','utf8').replace(/^import[^\n]+\n/gm,'').replace("()=>import('./handwriting/handwriting.js')",'loadHandwritingFixture');
@@ -98,6 +99,9 @@ for(const extra of [{kana:{hあ:true}},{writing:{あ:{trace:1,free:0}}},{grammar
 }
 assert.equal(hasLearningHistory({...run('defaults()'),kana:{hあ:false},writing:{あ:{trace:0,free:0}}}),false);
 run("nav('today')");
+const beforeReplay=run('JSON.stringify(state)');
+run("startLesson('like',false)");
+assert.equal(run('JSON.stringify(state)'),beforeReplay,'opening a course from browser history must not change later backup contents');
 run("startLesson('meet')");
 assert.equal(JSON.parse(memory.get('hiyori-v1')).progress.meet.step,0);
 for(const l of lessons){run(`startLesson('${l.id}');moveStep(3);`);for(const q of l.questions){run(`checkAnswer(${JSON.stringify(q.answer)})`);assert.equal(run('answer'),true,q.id);const before=run('state.activity[today()]');run(`checkAnswer(${JSON.stringify(q.answer)})`);assert.equal(run('state.activity[today()]'),before);events.click({target:{closest:()=>({dataset:{action:'next-question'}})}});}assert.equal(run('quizDone'),true);assert.equal(run(`state.progress['${l.id}'].best`),l.questions.length);assert.equal(run(`state.progress['${l.id}'].attempts`),1);events.click({target:{closest:()=>({dataset:{action:'next-question'}})}});assert.equal(run(`state.progress['${l.id}'].attempts`),1);}
@@ -466,3 +470,15 @@ const fullImport=progressSession(legacyJSON);
 fullImport.eval('pendingImport=decodeProgress('+JSON.stringify(allRecords)+');confirmImport()');
 assert.deepEqual(JSON.parse(fullImport.raw()),comprehensive);
 console.log('PASS: all-section import, startup and single preference edit.',Buffer.byteLength(allRecords),'bytes,',Object.keys(comprehensive.cards).length,'separate schedules.');
+
+// Navigation must not change historical counts or grading.
+const flows=progressSession(legacyJSON);
+flows.eval("state.activity[today()]=17;nav('today')");
+assert.match(node('#app').innerHTML,/今日練習活動[\s\S]*?17<em> \/ 5 次/);
+assert.match(node('#app').innerHTML,/已達標/);
+flows.eval("state.cards={};state.grammar.skills['statement-meaning']={attempts:1,correct:0,needsReview:true,due:0};state.particles.skills.topic={attempts:1,correct:0,needsReview:true,due:0};nav('review')");
+assert.match(node('#app').innerHTML,/data-action="home-grammar-review"/);
+assert.match(node('#app').innerHTML,/data-action="home-particle-review"/);
+assert.equal(flows.writes(),0);
+assert.equal(flows.eval('state.activity[today()]'),17);
+console.log('PASS: review entry points without due cards and uncapped legacy activity.');
